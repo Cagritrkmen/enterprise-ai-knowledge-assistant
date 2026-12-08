@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { mockCitations, mockDocuments, mockExchanges } from "@/lib/mock-data";
-import type { MockExchange, Turn } from "@/lib/types";
+import { useConversation } from "@/lib/useConversation";
+import { useDocuments } from "@/lib/useDocuments";
 import { useSystemStatus } from "@/lib/useSystemStatus";
 import { ApiStatus } from "./ApiStatus";
 import { ChatPanel } from "./ChatPanel";
@@ -13,46 +13,27 @@ import { ThemeToggle } from "./ThemeToggle";
 
 type Drawer = "documents" | "evidence" | null;
 
-// Mock streaming speed: characters revealed per tick.
-const TICK_MS = 20;
-const CHARS_PER_TICK = 3;
-
-const answerLength = (exchange: MockExchange) =>
-  exchange.segments.reduce((total, segment) => total + segment.text.length, 0);
+const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
 /**
- * Layout shell and conversation state. On large screens all three panels are visible and the
- * evidence panel can be collapsed; on small screens the side panels become slide-in drawers.
+ * Layout shell. It owns the three pieces of state that the panels share: system status,
+ * the document library and the conversation. On large screens all three panels are visible
+ * and the evidence panel can be collapsed; on small screens the side panels become drawers.
  */
 export function Workspace() {
   const system = useSystemStatus();
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const library = useDocuments(system.kind === "online");
+  const conversation = useConversation();
+  const { turns } = conversation;
+
   const [activeTurnKey, setActiveTurnKey] = useState<number | null>(null);
-  const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
+  const [selectedChunkId, setSelectedChunkId] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [evidenceCollapsed, setEvidenceCollapsed] = useState(false);
 
   const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
-  const isStreaming = lastTurn?.state === "streaming";
+  // The evidence panel follows the newest answer unless a citation of an older one is selected.
   const activeTurn = turns.find((turn) => turn.key === activeTurnKey) ?? lastTurn;
-  const askedIds = new Set(turns.map((turn) => turn.exchange.id));
-  const samples = mockExchanges.filter((exchange) => !askedIds.has(exchange.id));
-
-  // Simulated token streaming: reveal a few more characters of the last answer on every tick.
-  useEffect(() => {
-    if (!isStreaming) return;
-    const timer = setInterval(() => {
-      setTurns((previous) => {
-        const last = previous[previous.length - 1];
-        if (!last || last.state !== "streaming") return previous;
-        const total = answerLength(last.exchange);
-        const shown = Math.min(total, last.shown + CHARS_PER_TICK);
-        const next: Turn = { ...last, shown, state: shown >= total ? "done" : "streaming" };
-        return [...previous.slice(0, -1), next];
-      });
-    }, TICK_MS);
-    return () => clearInterval(timer);
-  }, [isStreaming]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -62,35 +43,30 @@ export function Workspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function ask(exchange: MockExchange) {
-    if (isStreaming) return;
-    setTurns((previous) => [
-      ...previous,
-      { key: previous.length, exchange, shown: 0, state: "streaming" },
-    ]);
+  function ask(question: string) {
     setActiveTurnKey(null);
-    setSelectedCitationId(null);
-  }
-
-  function stop() {
-    setTurns((previous) =>
-      previous.map((turn) => (turn.state === "streaming" ? { ...turn, state: "stopped" } : turn)),
-    );
+    setSelectedChunkId(null);
+    void conversation.ask(question);
   }
 
   function newConversation() {
-    setTurns([]);
+    conversation.reset();
     setActiveTurnKey(null);
-    setSelectedCitationId(null);
+    setSelectedChunkId(null);
     setDrawer(null);
   }
 
-  function selectCitation(turnKey: number, citationId: string) {
+  function selectCitation(turnKey: number, chunkId: string) {
     setActiveTurnKey(turnKey);
-    setSelectedCitationId(citationId);
+    setSelectedChunkId(chunkId);
     setEvidenceCollapsed(false);
     // Open the drawer only where the evidence panel is not already on screen.
-    if (!window.matchMedia("(min-width: 1024px)").matches) setDrawer("evidence");
+    if (!isDesktop()) setDrawer("evidence");
+  }
+
+  function openUpload() {
+    if (!isDesktop()) setDrawer("documents");
+    document.getElementById("document-upload")?.click();
   }
 
   const iconButton = "rounded-md border border-line bg-surface p-2 text-muted hover:text-ink";
@@ -115,8 +91,8 @@ export function Workspace() {
             <LogoIcon className="size-5" />
           </span>
           <h1 className="truncate text-[15px] font-semibold tracking-tight">Knowledge Assistant</h1>
-          <span className="hidden rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn sm:block">
-            Mock data
+          <span className="hidden rounded-full bg-sunken px-2 py-0.5 text-xs text-muted sm:block">
+            Local · single user
           </span>
         </div>
 
@@ -164,23 +140,20 @@ export function Workspace() {
             drawer === "documents" ? "translate-x-0" : "invisible -translate-x-full lg:visible"
           }`}
         >
-          <DocumentSidebar
-            documents={mockDocuments}
-            system={system}
-            onNewConversation={newConversation}
-          />
+          <DocumentSidebar library={library} system={system} onNewConversation={newConversation} />
         </aside>
 
         <main className="min-w-0 flex-1">
           <ChatPanel
             turns={turns}
-            citations={mockCitations}
-            samples={samples}
-            isStreaming={isStreaming}
-            selectedCitationId={selectedCitationId}
+            isLoading={conversation.isLoading}
+            offline={system.kind === "offline"}
+            documentCount={library.state === "ready" ? library.documents.length : null}
+            selectedChunkId={selectedChunkId}
             onAsk={ask}
-            onStop={stop}
+            onStop={conversation.stop}
             onSelectCitation={selectCitation}
+            onUploadClick={openUpload}
           />
         </main>
 
@@ -193,9 +166,8 @@ export function Workspace() {
         >
           <EvidencePanel
             turn={activeTurn}
-            citations={mockCitations}
-            selectedCitationId={selectedCitationId}
-            onSelectCitation={setSelectedCitationId}
+            selectedChunkId={selectedChunkId}
+            onSelectCitation={setSelectedChunkId}
           />
         </aside>
       </div>

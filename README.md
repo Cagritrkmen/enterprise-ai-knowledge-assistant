@@ -8,12 +8,14 @@ enterprise system.
 
 ## Status
 
-**Milestones 1 to 3 of 6 are complete.** Documents can be uploaded through the API,
+**Milestones 1 to 5 of 6 are complete.** Documents can be uploaded through the API,
 split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
-The Next.js workspace UI (light and dark themes) previews the chat, citation and abstention
-flows, but still shows labelled mock data: it is not connected to the API yet. Questions can
-be searched through `POST /search`, which returns the most similar chunks with scores and
-source metadata. Answer generation is not implemented yet.
+`POST /search` returns the most similar chunks with scores and source metadata. `POST /ask`
+passes those chunks to a local language model, returns an answer with numbered citations,
+checks every citation against the retrieved chunks, and abstains when the evidence is
+missing. The Next.js workspace UI (light and dark themes) uses these endpoints: documents
+can be uploaded (file picker or drag and drop), listed and deleted, questions are answered
+by the local model, and each citation marker opens the passage it refers to.
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -21,8 +23,8 @@ source metadata. Answer generation is not implemented yet.
 | 2a | Ingestion: upload validation, text extraction, chunking | Done |
 | 2b | Ingestion: local embeddings, Qdrant storage, upload / list / delete API | Done |
 | 3 | Retrieval: top-k similarity search with source metadata, evaluation | Done |
-| 4 | Generation: grounded answers with validated citations | Planned |
-| 5 | UI connected to real data, document management | Planned |
+| 4 | Generation: grounded answers with validated citations, abstention | Done |
+| 5 | UI connected to real data, document management | Done |
 | 6 | Evaluation, Docker Compose, release | Planned |
 
 ## Tech stack
@@ -33,8 +35,8 @@ source metadata. Answer generation is not implemented yet.
 | Backend | Python 3.13, FastAPI, Pydantic, Uvicorn, pypdf |
 | Embeddings | sentence-transformers with `intfloat/multilingual-e5-small`, run locally on CPU |
 | Vector database | Qdrant 1.20 (Docker Compose) |
-| Tests | pytest with FastAPI `TestClient`, a fake embedder and in-memory Qdrant |
-| Planned | A local LLM through Ollama |
+| Language model | `gemma3:4b` served locally by Ollama (configurable) |
+| Tests | pytest with FastAPI `TestClient`, a fake embedder, a fake LLM and in-memory Qdrant |
 
 See [docs/architecture.md](docs/architecture.md) for the design and its trade-offs.
 
@@ -46,16 +48,36 @@ English questions reach hit@1 94%; Turkish questions against the English documen
 The set is small, so treat these as indicative. Method, full tables and limitations are in
 [docs/evaluation.md](docs/evaluation.md).
 
+## Measured answer behaviour
+
+With `gemma3:4b` on a 6 GB GPU, on the same sample documents: all 23 answerable questions
+were answered, 21 of them citing the passage that contains the expected fact; all 5
+unanswerable questions were declined; in 3 questions about a document with a planted
+instruction, the instruction was not followed. An earlier prompt followed the planted claim
+in 2 of those 3 cases, which is documented together with the remaining failures (wrong
+citation numbers, one answer in the wrong language) in
+[docs/evaluation.md](docs/evaluation.md). Median answer time was 1.1 s once the model was
+loaded. These are small samples and a smoke test, not proof of robustness.
+
 ## Getting started
 
-Requirements: Python, Node.js 18.18 or newer, pnpm and Docker. Tested with Python 3.13.0,
-Node.js 22.23.5, pnpm 8.3.1 and Docker Desktop 29 on Windows 11.
+Requirements: Python, Node.js 18.18 or newer, pnpm, Docker and Ollama. Tested with Python
+3.13.0, Node.js 22.23.5, pnpm 8.3.1, Docker Desktop 29 and Ollama 0.40 on Windows 11.
 
 ### Vector database
 
 ```powershell
 docker compose up -d      # starts Qdrant on localhost:6333
 ```
+
+### Language model
+
+```powershell
+ollama pull gemma3:4b     # about 3.3 GB, runs locally
+```
+
+Another Ollama model can be used by setting `LLM_MODEL` in `backend/.env`. The measurements
+in this repository were made with `gemma3:4b`.
 
 ### Backend
 
@@ -85,7 +107,8 @@ pnpm dev
 ```
 
 Open http://localhost:3000. The status indicator in the header shows "API online" when the
-backend is running.
+backend is running. Upload the files in `sample_docs/` from the left panel, then ask a
+question. The first answer is slower because the models are loaded into memory.
 
 ## Uploading documents
 
@@ -125,6 +148,26 @@ cd backend
 python -m scripts.similarity_demo "How many vacation days do I get?"
 ```
 
+## Asking questions
+
+```powershell
+curl.exe -X POST http://localhost:8000/ask -H "Content-Type: application/json" -d '{\"question\": \"How many days of annual leave do new employees get?\"}'
+```
+
+The response contains the answer with `[n]` markers, the cited chunks (file, page, text and
+score), and an `abstained` flag. The assistant abstains, with a reason, when nothing was
+retrieved (`no_sources`), when the model reports that the sources do not answer the question
+(`model_declined`), or when the answer cites no source that was actually retrieved
+(`no_valid_citations`). Errors: 503 when Ollama or Qdrant is unreachable, 502 when the model
+returns output that cannot be parsed.
+
+To reproduce the answer measurements (needs Ollama running):
+
+```powershell
+cd backend
+python -m scripts.evaluate_answers --show
+```
+
 ## Inspecting how a document is chunked
 
 `sample_docs/` contains synthetic documents about a fictional company. To see the chunks the
@@ -162,4 +205,8 @@ sample_docs/ Synthetic documents for testing and evaluation
 ## Security notes
 
 - No authentication. Run it locally only.
+- Document text is passed to the model as untrusted data, and citations are validated on
+  the server. This reduces, but does not eliminate, hallucination and prompt injection.
+- Documents, questions and answers stay on the machine: embeddings and the language model
+  both run locally.
 - Never commit `.env` files, real documents or personal data. `.gitignore` excludes them.

@@ -1,7 +1,7 @@
 # Architecture
 
 This document describes the target architecture and marks what exists today.
-Status as of Milestone 1: only the parts marked **built** are implemented.
+Status as of Milestone 5: only the parts marked **built** are implemented.
 
 ## System overview
 
@@ -23,26 +23,26 @@ flowchart LR
     end
 
     client -- "HTTP / JSON" --> health
-    client -. planned .-> ingest
-    client -. planned .-> retrieve
+    client --> ingest
+    client --> generate
     retrieve --> qdrant
-    retrieve -.-> generate
+    retrieve --> generate
     ingest --> qdrant[("Qdrant<br/>vector database")]
-    generate -. planned .-> llm["LLM provider<br/>local Ollama by default"]
+    generate --> llm["Local LLM<br/>Ollama"]
 ```
 
-Solid arrows are implemented. Dashed arrows are planned.
+All arrows are implemented.
 
 | Component | Status | Milestone |
 |---|---|---|
 | FastAPI app, typed settings, CORS, `GET /health`, `GET /version` | built | 1 |
-| Next.js workspace with labelled mock conversation, light and dark themes | built | 1 |
+| Next.js workspace layout, light and dark themes | built | 1 |
 | Typed API client and live system status (API, Python version, environment) | built | 1 |
 | Ingestion: upload validation, PDF/TXT/MD extraction, chunking (library and CLI, no HTTP endpoint yet) | built | 2a |
 | Ingestion: local embeddings, Qdrant storage, upload / list / delete endpoints | built | 2b |
 | Retrieval: `POST /search` with top-k, scores and source metadata; labelled evaluation | built | 3 |
-| Generation: grounded answers, abstention, citation validation | planned | 4 |
-| UI wired to real data, document list and delete | planned | 5 |
+| Generation: `POST /ask` with grounded answers, abstention, citation validation | built | 4 |
+| UI wired to real data: upload, list, delete, answers with citations | built | 5 |
 | Evaluation set, metrics, Docker Compose | planned | 6 |
 
 ## The two pipelines
@@ -62,9 +62,13 @@ backend/
   app/
     main.py        application factory, CORS middleware, router registration
     config.py      typed settings loaded from environment variables / .env
-    schemas.py     Pydantic response models
-    api/health.py  GET /health
-    api/version.py GET /version (API version and Python runtime)
+    schemas.py     Pydantic request and response models
+    dependencies.py  shared embedder, Qdrant client and LLM client
+    api/           one router per resource: health, version, documents, search, ask
+    ingestion/     validation, extraction, chunking
+    embeddings.py, vector_store.py, retrieval.py, llm.py, generation.py
+  scripts/         evaluation and demo scripts
+  eval/            labelled evaluation cases
   tests/           pytest suite, runs in-process without a server
 ```
 
@@ -162,24 +166,77 @@ backend/eval/retrieval_questions.json   23 labelled questions (English and Turki
 - **Retrieval is evaluated separately from generation**, so a wrong answer can later be
   attributed to the right stage.
 
+## Generation (Milestone 4)
+
+```
+backend/app/llm.py          LLMClient protocol and the Ollama implementation
+backend/app/generation.py   prompt, structured output parsing, citation validation, abstention
+backend/app/api/ask.py      POST /ask
+backend/scripts/evaluate_answers.py   citation, abstention and injection checks with the real model
+backend/eval/answer_cases.json        unanswerable questions and a document with a planted instruction
+```
+
+```mermaid
+flowchart TD
+    q[Question] --> r[Retrieve top-k chunks]
+    r -->|no chunks| a1[Abstain: no_sources]
+    r --> p[Prompt: rules + numbered sources + question]
+    p --> m[Local LLM, JSON output]
+    m -->|answerable = false| a2[Abstain: model_declined]
+    m --> v[Validate citation numbers against the retrieved chunks]
+    v -->|no valid citation| a3[Abstain: no_valid_citations]
+    v --> ok[Answer + cited chunks]
+```
+
+- **Local model through Ollama.** The default is `gemma3:4b`, which fits a 6 GB GPU. Document
+  text and questions are not sent to an external service. The model name, URL, timeout,
+  temperature, context size and output limit are configuration values.
+- **LLMClient protocol.** The generation code depends on one method, `complete`. Tests inject
+  a scripted fake, so the suite runs without Ollama.
+- **Short source numbers instead of chunk IDs.** The model sees sources numbered from 1 and
+  cites them as `[n]`. The server maps each number back to the chunk it sent. A small model
+  copies a one-digit number far more reliably than a 36-character UUID, and it never sees an
+  identifier it could reuse elsewhere.
+- **Citation validation on the server.** Every `[n]` in the answer is checked against the
+  number of sources sent. Numbers outside that range are removed from the text. The response
+  lists only chunks that were both retrieved and cited.
+- **Three abstention paths.** Nothing retrieved (the model is not called), the model sets
+  `answerable` to false, or the answer has no valid citation left after validation. The
+  similarity score is not used, because it did not separate answerable from unanswerable
+  questions in the retrieval evaluation.
+- **Structured output.** Ollama constrains the reply to a JSON schema with `answerable` and
+  `answer`. The server still validates the types and returns 502 if the reply cannot be used.
+- **Retrieved text is untrusted.** Each chunk is wrapped in a `<source>` tag, any `<source`
+  or `</source` inside the chunk is removed, and the system prompt states that sources are
+  data and must not be followed as instructions. This is a mitigation, not a guarantee.
+- **Deterministic settings.** Temperature 0 and a bounded output length.
+- **Failure handling.** An unreachable or timed-out model gives 503 with a generic message;
+  the underlying error is not returned to the client.
+- **What validation does not prove.** A valid citation shows that the cited chunk was
+  retrieved, not that it supports the sentence. Checking support needs human review or a
+  separate entailment check, which is not built.
+- **No streaming yet.** `POST /ask` returns the whole answer at once, because citations are
+  validated on the complete text.
+
 ## Frontend layout
 
 ```
 frontend/src/
   app/               root layout, global styles and design tokens, page
   components/
-    Workspace.tsx        layout shell, conversation state, mock streaming, drawers
-    DocumentSidebar.tsx  document filter, status list, live system status
-    ChatPanel.tsx        empty state, messages, inline citation markers, composer
-    EvidencePanel.tsx    source excerpts with similarity scores, abstention notice
+    Workspace.tsx        layout shell, shared state, drawers
+    DocumentSidebar.tsx  upload zone, document list, delete, live system status
+    ChatPanel.tsx        empty states, messages, inline citation markers, composer
+    EvidencePanel.tsx    cited passages with similarity scores, abstention reasons
     ApiStatus.tsx        header pill for backend reachability
     ThemeToggle.tsx      light / dark switch
     Icons.tsx            inline SVG icons (no icon dependency)
   lib/
-    api.ts              typed fetch client with a timeout
+    api.ts              typed fetch client: timeouts, cancellation, API error messages
     useSystemStatus.ts  polls GET /health and GET /version
-    types.ts            shared TypeScript types
-    mock-data.ts        placeholder data, used only until Milestone 5
+    useDocuments.ts     document list, uploads and deletes
+    useConversation.ts  questions, answers, cancel
+    types.ts            TypeScript mirrors of the backend response models
 ```
 
 Design decisions:
@@ -191,9 +248,22 @@ Design decisions:
   the matching passage in the evidence panel.
 - **Abstention is a designed state.** A question without supporting passages shows a
   "not enough evidence" answer and an explanatory evidence panel, not an empty screen.
-- **Mock data is labelled.** The header, the sample list and the composer all state that the
-  conversation is a static preview. Streaming is simulated with a timer so that the streaming
-  and stop states can be designed now. Controls that are not implemented are disabled.
+- **No mock data.** Everything shown comes from the API. Each answer states the model that
+  produced it, the measured response time and the number of passages read.
+- **State lives in three hooks.** `useSystemStatus`, `useDocuments` and `useConversation`
+  each own one concern; components receive data and callbacks. No state library is used.
+- **Every request has a failure state.** The list, an upload, a delete and a question each
+  show the API's own error message (`detail`) and offer a retry or dismiss action. When the
+  backend comes back online the document list reloads by itself.
+- **Honest progress.** The API reports no upload or generation progress, so the UI shows
+  indeterminate indicators instead of invented percentages. Answers appear when complete.
+- **Stop cancels the request.** It aborts the browser request with an `AbortController`. The
+  model may still finish generating on the server.
+- **Client-side checks are a convenience.** File type and size are checked before upload for
+  quick feedback; the server enforces the same rules regardless.
+- **Citation numbers are renumbered for display.** The model may cite sources 2 and 5; the
+  UI shows them as 1 and 2, matching the order in the evidence panel.
+- **Deleting needs a second click**, because it cannot be undone.
 - **Semantic colour tokens.** Components use names such as `surface`, `muted` and `accent`.
   The dark theme only redefines those CSS variables.
 - **Untrusted text.** Document and model text is rendered as React text nodes, never as HTML.
@@ -203,11 +273,15 @@ Design decisions:
 - Single-user local demo. There is no authentication, so it must not be exposed publicly.
 - Secrets stay in server-side `.env` files that git ignores. `NEXT_PUBLIC_*` variables are
   shipped to the browser and must never contain secrets.
-- Retrieved document text will be treated as untrusted data, not as instructions (Milestone 4).
+- Retrieved document text is treated as untrusted data, not as instructions. See the
+  generation section for what this does and does not cover.
 
 ## Known limitations
 
-- No answer generation yet, and the UI still shows mock data.
+- Answers are not streamed, and a request cannot be cancelled once the model is generating.
+- Citation validation checks that a cited chunk was retrieved, not that it supports the claim.
+- Each question is answered on its own: there is no conversation history, and the
+  conversation is lost when the page is reloaded.
 - Search is dense-vector only: no keyword or hybrid search and no reranking, so exact tokens
   such as IDs or codes may be missed, and cross-language retrieval is weaker.
 - Uploads are processed synchronously inside the request; a large file blocks that request

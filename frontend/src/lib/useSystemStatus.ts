@@ -6,7 +6,7 @@ import type { SystemStatus } from "./types";
 
 const POLL_MS = 15000;
 
-/** Polls the real backend. This is the only live data in the Milestone 1 UI. */
+/** Polls the real backend. Also tells the document list when to reload. */
 export function useSystemStatus(): SystemStatus {
   const [status, setStatus] = useState<SystemStatus>({ kind: "loading" });
 

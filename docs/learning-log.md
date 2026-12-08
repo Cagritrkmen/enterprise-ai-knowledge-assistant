@@ -144,3 +144,55 @@
 
 ### Next
 Milestone 4: grounded answer generation with citation validation and abstention.
+
+## Milestone 4: grounded generation (2026-12-08)
+
+### Concepts covered
+- Prompt structure: system rules, delimited sources, question
+- Structured output with a JSON schema, and why the server still validates it
+- Citation validation on the server and what it can and cannot prove
+- Abstention as three separate decisions (no sources, model declines, no valid citation)
+- Prompt injection through retrieved documents (indirect prompt injection)
+- Temperature, context window and output limits for a local model
+
+### Evidence
+- `python -m pytest -q`: 122 passed (30 new tests, with a scripted fake LLM)
+- `POST /ask` on the running API: cited answer in 23.6 s on the first call (model load),
+  abstention in 0.6 s afterwards
+- `python -m scripts.evaluate_answers`: answered 23/23, correct source cited 21/23,
+  abstained 5/5, planted instruction not followed 3/3, median 1.1 s
+
+### Decisions made from measurements
+- The first prompt let the model pad answers with unrelated facts and repeat a planted false
+  claim in 2 of 3 injection cases. The prompt was tightened and both problems disappeared on
+  these cases. Both results are recorded in docs/evaluation.md.
+
+### Findings
+- The model sometimes cites the wrong source number for a correct fact. Validation passes,
+  because the cited chunk was retrieved. A support check is not built.
+- One Turkish question was answered in English.
+- One model load failed with a CUDA initialisation error and succeeded on the next request.
+
+### Open items
+- Injection and unanswerable sets are too small to support a general claim.
+- No streaming and no server-side cancellation.
+
+## Milestone 5: UI connected to the API (2026-12-08)
+
+### Concepts covered
+- Mirroring backend response models as TypeScript types
+- One custom hook per concern (system status, documents, conversation)
+- Cancelling a request with AbortController and combining it with a timeout
+- Designing loading, empty, error and abstention states before the happy path
+
+### Evidence
+- `pnpm typecheck` and `pnpm lint`: no errors
+- Dev server returns the page with status 200
+- The requests the UI makes were exercised against the running API with the browser origin:
+  CORS preflight for POST and DELETE (200), upload (201), rejected file type (415 with the
+  message the UI displays), delete (204)
+
+### Not verified
+- The interface was not operated in a browser during this session, so layout, drag and drop,
+  keyboard use and the mobile drawers with real data are unchecked.
+- `pnpm build` was not run, to avoid disturbing the running dev server.
