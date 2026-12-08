@@ -21,6 +21,17 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=800, gt=0)
     chunk_overlap: int = Field(default=120, ge=0)
 
+    # Embeddings. Changing the model requires re-indexing every document.
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    # The e5 models are trained with these prefixes; other models may need empty strings.
+    embedding_query_prefix: str = "query: "
+    embedding_passage_prefix: str = "passage: "
+
+    # Vector database
+    qdrant_url: str = "http://127.0.0.1:6333"
+    qdrant_collection: str = "document_chunks"
+    qdrant_timeout_seconds: int = Field(default=10, gt=0)
+
     @model_validator(mode="after")
     def check_overlap(self) -> Self:
         # A larger overlap would make neighbouring chunks mostly duplicates of each other.

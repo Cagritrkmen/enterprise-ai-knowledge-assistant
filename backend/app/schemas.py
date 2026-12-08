@@ -15,3 +15,11 @@ class HealthResponse(BaseModel):
 class VersionResponse(BaseModel):
     version: str
     python_version: str
+
+
+class DocumentResponse(BaseModel):
+    document_id: str
+    filename: str
+    kind: Literal["pdf", "txt", "md"]
+    page_count: int
+    chunk_count: int

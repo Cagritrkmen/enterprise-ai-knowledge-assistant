@@ -62,10 +62,49 @@
   produced chunks ending mid-sentence. Fixed by using only blank lines as boundaries; a
   regression test was added.
 
+### Follow-up
+- Added support for the `.markdown` extension, with a test.
+- Reviewed: chunk size trade-offs, upload validation, content-hash IDs.
+
+## Milestone 2b: embeddings, Qdrant, document API (2026-12-08)
+
+### Concepts covered
+- Embeddings, semantic search and cosine similarity; normalised vectors
+- Query and passage prefixes of the e5 model family
+- Vector databases: points, payloads, payload indexes, approximate search (HNSW)
+- Why indexing and querying must use the same embedding model
+- Interfaces with `typing.Protocol`; fake implementations for tests
+- Multipart file uploads and HTTP status codes for failures (413, 415, 422, 503)
+- Docker Compose for a local service with a persistent volume
+
+### Evidence
+- `python -m pytest -q`: 76 passed (fake embedder, in-memory Qdrant)
+- Real run against Qdrant 1.20.3 with `intfloat/multilingual-e5-small` on CPU:
+  three sample documents uploaded, 9 points stored, 384 dimensions, cosine distance
+- Re-uploading a file kept the point count at 9; deleting a document removed its 2 points;
+  data survived a container restart
+- `python -m scripts.similarity_demo`: for "How many vacation days do I get?" the three
+  leave-related sentences (including the Turkish one) scored 0.81 to 0.83 and the unrelated
+  ones 0.73 to 0.77
+
+### Findings
+- Uploads took about 10.5 s each although embedding two chunks is fast. Cause: the Qdrant
+  URL used `localhost`, which resolved to IPv6 first while the container listens on IPv4
+  only, so every call waited for a fallback. Using `127.0.0.1` reduced an upload to about
+  0.3 s.
+- The first upload after start-up takes 20 to 40 s because the model is loaded lazily.
+- e5 similarity scores sit in a narrow band (roughly 0.7 to 0.85 here), so a relevance
+  threshold has to be calibrated for the model instead of assumed.
+
+- Language bias in the small model: for the Turkish question "Bilgisayarım çalındı, ne
+  yapmalıyım?" an unrelated Turkish sentence about passwords scored 0.793, above the correct
+  English sentence about stolen equipment (0.785). Cross-language retrieval works but is
+  weaker than same-language retrieval; to be measured in the Milestone 6 evaluation.
+- A one-word query ("password") separated relevant and irrelevant sentences by only 0.003,
+  while a full question ("Can I get money for an online course?") gave a 0.044 margin.
+
 ### Open items
-- Added support for the `.markdown` extension, with a test (56 tests pass).
-- Review questions on chunk size, upload validation and content-hash IDs.
 - Ollama installer download still in progress.
 
 ### Next
-Milestone 2b: embeddings, Qdrant, upload endpoint.
+Milestone 3: retrieval (embed the question, top-k search, scores and source metadata).

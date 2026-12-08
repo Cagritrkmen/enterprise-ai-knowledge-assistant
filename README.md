@@ -8,18 +8,17 @@ enterprise system.
 
 ## Status
 
-**Milestone 1 of 6 is complete.** The project currently has a FastAPI backend with health
-and version endpoints, and a Next.js workspace UI (light and dark themes) that previews the
-chat, citation and abstention flows with labelled mock data. The first half of the ingestion
-pipeline (validation, text extraction and chunking) exists as tested Python modules with a
-command-line inspector. Embeddings, retrieval and answer generation are not implemented yet,
-and the UI is not connected to ingestion.
+**Milestones 1 and 2 of 6 are complete.** Documents can be uploaded through the API,
+split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
+The Next.js workspace UI (light and dark themes) previews the chat, citation and abstention
+flows, but still shows labelled mock data: it is not connected to ingestion yet. Retrieval and
+answer generation are not implemented yet.
 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project scaffold, health endpoint, mock UI, architecture | Done |
 | 2a | Ingestion: upload validation, text extraction, chunking | Done |
-| 2b | Ingestion: embeddings, vector store, upload endpoint | Planned |
+| 2b | Ingestion: local embeddings, Qdrant storage, upload / list / delete API | Done |
 | 3 | Retrieval: top-k similarity search with source metadata | Planned |
 | 4 | Generation: grounded answers with validated citations | Planned |
 | 5 | UI connected to real data, document management | Planned |
@@ -31,15 +30,23 @@ and the UI is not connected to ingestion.
 |---|---|
 | Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.13, FastAPI, Pydantic, Uvicorn, pypdf |
-| Tests | pytest with FastAPI `TestClient` |
-| Planned | Qdrant, sentence-transformers, a local LLM through Ollama, Docker Compose |
+| Embeddings | sentence-transformers with `intfloat/multilingual-e5-small`, run locally on CPU |
+| Vector database | Qdrant 1.20 (Docker Compose) |
+| Tests | pytest with FastAPI `TestClient`, a fake embedder and in-memory Qdrant |
+| Planned | A local LLM through Ollama |
 
 See [docs/architecture.md](docs/architecture.md) for the design and its trade-offs.
 
 ## Getting started
 
-Requirements: Python, Node.js 18.18 or newer, and pnpm. Tested with Python 3.13.0,
-Node.js 22.23.5 and pnpm 8.3.1 on Windows 11.
+Requirements: Python, Node.js 18.18 or newer, pnpm and Docker. Tested with Python 3.13.0,
+Node.js 22.23.5, pnpm 8.3.1 and Docker Desktop 29 on Windows 11.
+
+### Vector database
+
+```powershell
+docker compose up -d      # starts Qdrant on localhost:6333
+```
 
 ### Backend
 
@@ -51,6 +58,9 @@ pip install -r requirements-dev.txt
 Copy-Item .env.example .env         # optional, the defaults work locally
 uvicorn app.main:app --reload --port 8000
 ```
+
+The install downloads PyTorch (CPU build). The embedding model (about 470 MB) is downloaded
+from Hugging Face the first time a document is uploaded, and runs locally afterwards.
 
 - Health check: http://localhost:8000/health
 - Version info: http://localhost:8000/version
@@ -67,6 +77,30 @@ pnpm dev
 
 Open http://localhost:3000. The status indicator in the header shows "API online" when the
 backend is running.
+
+## Uploading documents
+
+```powershell
+curl.exe -F "file=@sample_docs/employee-handbook.md" http://localhost:8000/documents
+curl.exe http://localhost:8000/documents
+curl.exe -X DELETE http://localhost:8000/documents/<document_id>
+```
+
+| Endpoint | Result |
+|---|---|
+| `POST /documents` | 201 with document ID, page count and chunk count |
+| `GET /documents` | Indexed documents |
+| `DELETE /documents/{id}` | 204; removes every vector of that document |
+
+Errors: 413 file too large, 415 unsupported type, 422 empty, scanned or unreadable file,
+503 vector database unreachable. Uploading the same file again replaces its chunks.
+
+To see how embeddings rank sentences against a question:
+
+```powershell
+cd backend
+python -m scripts.similarity_demo "How many vacation days do I get?"
+```
 
 ## Inspecting how a document is chunked
 

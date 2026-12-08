@@ -26,7 +26,7 @@ flowchart LR
     client -. planned .-> ingest
     client -. planned .-> retrieve
     retrieve -.-> generate
-    ingest -. planned .-> qdrant[("Qdrant<br/>vector database")]
+    ingest --> qdrant[("Qdrant<br/>vector database")]
     retrieve -. planned .-> qdrant
     generate -. planned .-> llm["LLM provider<br/>local Ollama by default"]
 ```
@@ -39,7 +39,7 @@ Solid arrows are implemented. Dashed arrows are planned.
 | Next.js workspace with labelled mock conversation, light and dark themes | built | 1 |
 | Typed API client and live system status (API, Python version, environment) | built | 1 |
 | Ingestion: upload validation, PDF/TXT/MD extraction, chunking (library and CLI, no HTTP endpoint yet) | built | 2a |
-| Ingestion: embeddings, Qdrant upsert, upload endpoint | planned | 2b |
+| Ingestion: local embeddings, Qdrant storage, upload / list / delete endpoints | built | 2b |
 | Retrieval: top-k similarity search with scores and source IDs | planned | 3 |
 | Generation: grounded answers, abstention, citation validation | planned | 4 |
 | UI wired to real data, document list and delete | planned | 5 |
@@ -108,6 +108,36 @@ backend/app/ingestion/
   is a UUIDv5 of document ID and chunk index, so re-ingesting a file overwrites its vectors
   instead of duplicating them.
 
+## Embeddings and vector storage (Milestone 2b)
+
+```
+backend/app/
+  embeddings.py     Embedder protocol and the local sentence-transformers implementation
+  vector_store.py   Qdrant collection management, upsert, list and delete
+  dependencies.py   shared embedder and Qdrant client, provided through Depends
+  api/documents.py  POST /documents, GET /documents, DELETE /documents/{id}
+docker-compose.yml  Qdrant, bound to localhost
+```
+
+- **Local embedding model.** `intfloat/multilingual-e5-small` (MIT licence, 384 dimensions,
+  512-token input limit, multilingual). Document text is never sent to an external service.
+  The model expects `passage: ` and `query: ` prefixes, which are configuration values.
+- **Embedder protocol.** The API depends on an interface, not on sentence-transformers.
+  Tests inject a deterministic bag-of-words embedder, so the suite needs no model download.
+- **Normalised vectors, cosine distance.** Vectors are scaled to length 1 at encoding time.
+- **One point per chunk.** The payload holds document ID, filename, kind, page count, chunk
+  index, page number and the chunk text, so a search result can be cited without a second
+  lookup. `document_id` has a payload index because deletion filters on it.
+- **Dimension guard.** A collection created for one embedding size refuses vectors of another
+  size with a clear error, because vectors from different models are not comparable.
+- **Replace on re-ingest.** Existing chunks of a document are deleted before the new ones are
+  written, so changing chunk settings cannot leave stale chunks behind.
+- **Qdrant as the only store.** The document list is derived from chunk payloads. This avoids
+  a second database but reads every point's metadata, which would not scale to large corpora.
+- **Failure handling.** Ingestion errors map to 413, 415 or 422 with a user-safe message; an
+  unreachable vector database gives 503.
+- **Tests use Qdrant's in-memory mode**, which runs the client's local engine without a server.
+
 ## Frontend layout
 
 ```
@@ -153,7 +183,10 @@ Design decisions:
 
 ## Known limitations
 
-- No embeddings, retrieval or generation yet; ingestion has no HTTP endpoint yet.
+- No retrieval or generation yet, and the UI still shows mock data.
+- Uploads are processed synchronously inside the request; a large file blocks that request
+  until embedding finishes. There is no background job queue or progress reporting.
+- The first upload after start-up is slow because the embedding model is loaded lazily.
 - Tables, multi-column layouts and headers/footers in PDFs are extracted as plain text in
   reading order as pypdf reports it, which can be wrong for complex layouts.
 - The frontend has no automated tests yet; it is checked with ESLint, `tsc` and a production build.

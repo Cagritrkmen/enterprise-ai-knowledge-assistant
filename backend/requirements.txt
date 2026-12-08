@@ -1,6 +1,17 @@
 # Runtime dependencies (pinned for reproducible installs)
+
+# CPU-only PyTorch builds: much smaller than the default CUDA builds on Linux.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 fastapi==0.165.2
 uvicorn[standard]==0.56.0
 pydantic-settings==2.16.4
+# Needed by FastAPI to parse file uploads (multipart/form-data)
+python-multipart==0.0.34
 # PDF text extraction (BSD licence, pure Python)
 pypdf==7.3.1
+# Runs the embedding model locally; torch is its tensor backend
+torch==2.15.0
+sentence-transformers==6.3.0
+# Client for the Qdrant vector database (also provides the in-memory mode used in tests)
+qdrant-client==1.20.0

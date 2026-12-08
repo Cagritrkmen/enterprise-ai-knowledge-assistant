@@ -1,0 +1,33 @@
+"""Test doubles that replace slow or external components."""
+
+import hashlib
+import math
+import re
+
+DIMENSION = 32
+
+
+class FakeEmbedder:
+    """Deterministic bag-of-words embedding: texts sharing words get similar vectors.
+
+    It needs no model download and runs instantly, so tests stay fast and offline.
+    """
+
+    model_name = "fake-bag-of-words"
+    dimension = DIMENSION
+
+    def _embed(self, text: str) -> list[float]:
+        vector = [0.0] * DIMENSION
+        for word in re.findall(r"\w+", text.lower()):
+            bucket = int(hashlib.md5(word.encode()).hexdigest(), 16) % DIMENSION
+            vector[bucket] += 1.0
+        length = math.sqrt(sum(value * value for value in vector))
+        if length == 0:
+            vector[0] = length = 1.0
+        return [value / length for value in vector]
+
+    def embed_passages(self, texts: list[str]) -> list[list[float]]:
+        return [self._embed(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed(text)
