@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 
 class HealthResponse(BaseModel):
@@ -15,6 +15,32 @@ class HealthResponse(BaseModel):
 class VersionResponse(BaseModel):
     version: str
     python_version: str
+
+
+class SearchRequest(BaseModel):
+    # Whitespace is stripped first, so a question of only spaces is rejected.
+    question: str = Field(min_length=1, max_length=1000)
+    top_k: int | None = Field(default=None, ge=1, le=20)
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_question(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class SearchResult(BaseModel):
+    chunk_id: str
+    document_id: str
+    filename: str
+    page: int
+    chunk_index: int
+    text: str
+    score: float
+
+
+class SearchResponse(BaseModel):
+    question: str
+    results: list[SearchResult]
 
 
 class DocumentResponse(BaseModel):

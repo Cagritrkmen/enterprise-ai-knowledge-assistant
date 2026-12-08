@@ -8,18 +8,19 @@ enterprise system.
 
 ## Status
 
-**Milestones 1 and 2 of 6 are complete.** Documents can be uploaded through the API,
+**Milestones 1 to 3 of 6 are complete.** Documents can be uploaded through the API,
 split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
 The Next.js workspace UI (light and dark themes) previews the chat, citation and abstention
-flows, but still shows labelled mock data: it is not connected to ingestion yet. Retrieval and
-answer generation are not implemented yet.
+flows, but still shows labelled mock data: it is not connected to the API yet. Questions can
+be searched through `POST /search`, which returns the most similar chunks with scores and
+source metadata. Answer generation is not implemented yet.
 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project scaffold, health endpoint, mock UI, architecture | Done |
 | 2a | Ingestion: upload validation, text extraction, chunking | Done |
 | 2b | Ingestion: local embeddings, Qdrant storage, upload / list / delete API | Done |
-| 3 | Retrieval: top-k similarity search with source metadata | Planned |
+| 3 | Retrieval: top-k similarity search with source metadata, evaluation | Done |
 | 4 | Generation: grounded answers with validated citations | Planned |
 | 5 | UI connected to real data, document management | Planned |
 | 6 | Evaluation, Docker Compose, release | Planned |
@@ -36,6 +37,14 @@ answer generation are not implemented yet.
 | Planned | A local LLM through Ollama |
 
 See [docs/architecture.md](docs/architecture.md) for the design and its trade-offs.
+
+## Measured retrieval quality
+
+On 23 labelled questions over the sample documents (17 English, 6 Turkish), with the default
+settings: hit@1 87%, hit@3 96%, hit@5 100%, MRR 0.924, median search time 24 ms on CPU.
+English questions reach hit@1 94%; Turkish questions against the English documents reach 67%.
+The set is small, so treat these as indicative. Method, full tables and limitations are in
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Getting started
 
@@ -95,6 +104,20 @@ curl.exe -X DELETE http://localhost:8000/documents/<document_id>
 Errors: 413 file too large, 415 unsupported type, 422 empty, scanned or unreadable file,
 503 vector database unreachable. Uploading the same file again replaces its chunks.
 
+## Searching
+
+```powershell
+curl.exe -X POST http://localhost:8000/search -H "Content-Type: application/json" -d '{\"question\": \"How many days of annual leave do new employees get?\", \"top_k\": 3}'
+```
+
+The interactive docs at http://localhost:8000/docs are easier for trying requests. To
+reproduce the retrieval measurements:
+
+```powershell
+cd backend
+python -m scripts.evaluate_retrieval
+```
+
 To see how embeddings rank sentences against a question:
 
 ```powershell
@@ -109,7 +132,7 @@ pipeline produces for a file:
 
 ```powershell
 cd backend
-python -m app.ingestion.cli ..\sample_docs\employee-handbook.md --size 800 --overlap 120
+python -m app.ingestion.cli ..\sample_docs\employee-handbook.md --size 400 --overlap 60
 ```
 
 Supported inputs are text PDFs, TXT and MD files up to 10 MB. Scanned PDFs are rejected with
@@ -132,7 +155,7 @@ pnpm build
 ```
 backend/    FastAPI application and tests
 frontend/   Next.js application
-docs/       Architecture and learning log
+docs/       Architecture, evaluation results and learning log
 sample_docs/ Synthetic documents for testing and evaluation
 ```
 

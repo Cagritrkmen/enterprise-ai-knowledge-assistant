@@ -57,8 +57,8 @@ def test_upload_sample_handbook_creates_several_chunks(client: TestClient) -> No
 
     body = upload(client, "employee-handbook.md", data).json()
 
-    assert body["chunk_count"] == 5
-    assert client.get("/documents").json()[0]["chunk_count"] == 5
+    assert body["chunk_count"] >= 5
+    assert client.get("/documents").json()[0]["chunk_count"] == body["chunk_count"]
 
 
 def test_uploading_the_same_file_twice_does_not_duplicate(client: TestClient) -> None:

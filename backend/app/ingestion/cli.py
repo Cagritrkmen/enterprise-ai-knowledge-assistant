@@ -14,8 +14,8 @@ from app.ingestion.pipeline import prepare_document
 def main() -> int:
     parser = argparse.ArgumentParser(description="Show the chunks produced for a document.")
     parser.add_argument("file", type=Path)
-    parser.add_argument("--size", type=int, default=800, help="chunk size in characters")
-    parser.add_argument("--overlap", type=int, default=120, help="overlap in characters")
+    parser.add_argument("--size", type=int, default=400, help="chunk size in characters")
+    parser.add_argument("--overlap", type=int, default=60, help="overlap in characters")
     parser.add_argument("--show", type=int, default=3, help="how many chunks to print")
     args = parser.parse_args()
 

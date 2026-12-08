@@ -15,7 +15,7 @@ def qdrant() -> QdrantClient:
     return QdrantClient(":memory:")
 
 
-def prepare(chunk_size: int = 800, overlap: int = 120):
+def prepare(chunk_size: int = 400, overlap: int = 60):
     settings = Settings(_env_file=None, chunk_size=chunk_size, chunk_overlap=overlap)
     document = prepare_document("policy.txt", TEXT.encode(), settings)
     vectors = FakeEmbedder().embed_passages([chunk.text for chunk in document.chunks])
@@ -62,7 +62,7 @@ def test_collection_refuses_vectors_from_another_model(qdrant: QdrantClient) -> 
 
     other_model_vectors = [vector + [0.0] for vector in vectors]
 
-    with pytest.raises(EmbeddingDimensionMismatchError, match="32-dimensional"):
+    with pytest.raises(EmbeddingDimensionMismatchError, match="256-dimensional"):
         store.upsert_document(document, other_model_vectors)
 
 

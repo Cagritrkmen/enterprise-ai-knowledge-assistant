@@ -1,0 +1,163 @@
+[
+  {
+    "id": "q01",
+    "language": "en",
+    "question": "How many days of annual leave do new employees get?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "14 days"
+  },
+  {
+    "id": "q02",
+    "language": "en",
+    "question": "Can I carry unused vacation days into next year?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "carried over"
+  },
+  {
+    "id": "q03",
+    "language": "en",
+    "question": "When do I need a doctor's note if I am sick?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "medical certificate"
+  },
+  {
+    "id": "q04",
+    "language": "en",
+    "question": "How long is parental leave?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "16 weeks"
+  },
+  {
+    "id": "q05",
+    "language": "en",
+    "question": "How much money can I spend on courses and conferences?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "1,200 euros"
+  },
+  {
+    "id": "q06",
+    "language": "en",
+    "question": "What happens if my laptop is stolen?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "IT help desk"
+  },
+  {
+    "id": "q07",
+    "language": "en",
+    "question": "When are salary adjustments decided?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "December review"
+  },
+  {
+    "id": "q08",
+    "language": "en",
+    "question": "What is the notice period if I resign?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "four weeks"
+  },
+  {
+    "id": "q09",
+    "language": "en",
+    "question": "What are the password requirements?",
+    "expected_file": "security-policy.md",
+    "expected_text": "12 characters"
+  },
+  {
+    "id": "q10",
+    "language": "en",
+    "question": "How quickly must a phishing email be reported?",
+    "expected_file": "security-policy.md",
+    "expected_text": "within one hour"
+  },
+  {
+    "id": "q11",
+    "language": "en",
+    "question": "Can I use my personal phone for work email?",
+    "expected_file": "security-policy.md",
+    "expected_text": "enrolled in device"
+  },
+  {
+    "id": "q12",
+    "language": "en",
+    "question": "How many days per week can I work from home?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "three days per week"
+  },
+  {
+    "id": "q13",
+    "language": "en",
+    "question": "Do I have to use the VPN on public Wi-Fi?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "Public Wi-Fi"
+  },
+  {
+    "id": "q14",
+    "language": "en",
+    "question": "Does the company pay for a desk or chair at home?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "400 euros"
+  },
+  {
+    "id": "q15",
+    "language": "en",
+    "question": "How long can I work from another country?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "20 working days"
+  },
+  {
+    "id": "q16",
+    "language": "tr",
+    "question": "Yeni çalışanların yıllık izin hakkı kaç gün?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "14 days"
+  },
+  {
+    "id": "q17",
+    "language": "tr",
+    "question": "Hastalık durumunda ne zaman rapor gerekir?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "medical certificate"
+  },
+  {
+    "id": "q18",
+    "language": "tr",
+    "question": "Şifre kuralları nelerdir?",
+    "expected_file": "security-policy.md",
+    "expected_text": "12 characters"
+  },
+  {
+    "id": "q19",
+    "language": "tr",
+    "question": "Haftada kaç gün evden çalışabilirim?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "three days per week"
+  },
+  {
+    "id": "q20",
+    "language": "tr",
+    "question": "Yurt dışından ne kadar süre çalışabilirim?",
+    "expected_file": "remote-work-guidelines.txt",
+    "expected_text": "20 working days"
+  },
+  {
+    "id": "q21",
+    "language": "en",
+    "question": "How is overtime compensated?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "1.5 hours"
+  },
+  {
+    "id": "q22",
+    "language": "en",
+    "question": "Where am I allowed to keep customer records?",
+    "expected_file": "security-policy.md",
+    "expected_text": "approved systems"
+  },
+  {
+    "id": "q23",
+    "language": "tr",
+    "question": "Performans değerlendirmeleri yılda kaç kez yapılır?",
+    "expected_file": "employee-handbook.md",
+    "expected_text": "twice a year"
+  }
+]

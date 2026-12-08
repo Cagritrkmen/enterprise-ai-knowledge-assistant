@@ -18,14 +18,19 @@ class Settings(BaseSettings):
 
     # Ingestion limits. Sizes are measured in characters, not tokens.
     max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
-    chunk_size: int = Field(default=800, gt=0)
-    chunk_overlap: int = Field(default=120, ge=0)
+    # Defaults chosen from the retrieval evaluation (see docs/evaluation.md).
+    chunk_size: int = Field(default=400, gt=0)
+    chunk_overlap: int = Field(default=60, ge=0)
 
     # Embeddings. Changing the model requires re-indexing every document.
     embedding_model: str = "intfloat/multilingual-e5-small"
     # The e5 models are trained with these prefixes; other models may need empty strings.
     embedding_query_prefix: str = "query: "
     embedding_passage_prefix: str = "passage: "
+
+    # Retrieval. The minimum score is model-specific and must be calibrated by evaluation.
+    retrieval_top_k: int = Field(default=5, ge=1, le=20)
+    retrieval_min_score: float = Field(default=0.0, ge=-1.0, le=1.0)
 
     # Vector database
     qdrant_url: str = "http://127.0.0.1:6333"

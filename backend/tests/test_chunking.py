@@ -43,12 +43,35 @@ def test_chunks_start_at_word_boundaries() -> None:
     assert all(piece.split()[0] in words for piece in pieces)
 
 
-def test_neighbouring_chunks_overlap() -> None:
-    pieces = split_text(TEXT, chunk_size=200, overlap=40)
+def test_neighbouring_chunks_share_a_whole_sentence() -> None:
+    pieces = split_text(TEXT, chunk_size=200, overlap=60)
 
     for previous, current in zip(pieces, pieces[1:]):
-        shared_start = current[:15]
-        assert shared_start in previous
+        first_sentence = current.split(". ")[0] + "."
+        assert first_sentence in SENTENCES
+        assert previous.endswith(first_sentence)
+
+
+def test_sentence_longer_than_the_overlap_is_not_repeated() -> None:
+    pieces = split_text(TEXT, chunk_size=200, overlap=40)
+
+    assert " ".join(pieces) == TEXT
+
+
+def test_chunks_start_at_sentence_starts() -> None:
+    pieces = split_text(TEXT, chunk_size=200, overlap=60)
+
+    assert all(piece.startswith("Sentence number") for piece in pieces)
+
+
+def test_one_overlong_sentence_is_cut_at_a_space() -> None:
+    sentence = " ".join(["word"] * 100) + "."
+
+    pieces = split_text(sentence, chunk_size=120, overlap=20)
+
+    assert all(len(piece) <= 120 for piece in pieces)
+    assert all(not piece.startswith("ord") and not piece.endswith("wor") for piece in pieces)
+    assert " ".join(pieces) == sentence
 
 
 def test_no_overlap_when_overlap_is_zero() -> None:

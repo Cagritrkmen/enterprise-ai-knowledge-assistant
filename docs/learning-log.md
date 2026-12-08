@@ -103,8 +103,44 @@
 - A one-word query ("password") separated relevant and irrelevant sentences by only 0.003,
   while a full question ("Can I get money for an online course?") gave a 0.044 margin.
 
+### Reviewed
+- Semantic versus keyword search and when hybrid search is needed.
+- Changing the embedding model requires re-indexing; the dimension guard does not catch two
+  different models with the same dimension.
+- Unit tests check the plumbing with a fake model; quality needs a separate evaluation.
+
+## Milestone 3: retrieval and its evaluation (2026-12-08)
+
+### Concepts covered
+- Top-k retrieval and the trade-off in choosing k
+- Score thresholds and why they are model-specific
+- hit@k and MRR; why retrieval is measured separately from generation
+- Measuring before and after a change, and reporting when a change makes something worse
+
+### Evidence
+- `python -m pytest -q`: 92 passed
+- `POST /search` on the running API: correct documents returned in 40 to 44 ms
+- `python -m scripts.evaluate_retrieval`: hit@1 85%, hit@3 95%, hit@5 100%, MRR 0.912 on 20
+  questions at chunk size 400 / overlap 60 (full tables in docs/evaluation.md)
+- After adding three questions (two English, one Turkish): hit@1 87% (20/23), hit@3 96%,
+  hit@5 100%, MRR 0.924. All three new questions were ranked first at the default setting.
+
+### Decisions made from measurements
+- Default chunk size changed from 800/120 to 400/60: hit@1 rose from 70% to 80% with the
+  original chunker.
+- Chunker rewritten to pack whole sentences after a search result showed a chunk starting
+  mid-sentence, separated from the number it referred to. At 400/60 this raised hit@1 from
+  80% to 85% and hit@5 from 95% to 100%. At 800/120 hit@1 fell from 70% to 60%.
+
+### Findings
+- Turkish questions against English documents: hit@1 60% versus 93% for English questions.
+- A score threshold cannot drive abstention: an unanswerable question scored 0.776 at the
+  top, above an answerable Turkish question at 0.753.
+- A test asserted an exact chunk count for a sample file and broke when chunking changed;
+  it now checks consistency between upload and list instead.
+
 ### Open items
-- Ollama installer download still in progress.
+- The evaluation set is small (23 questions, 6 Turkish) and written by the document author.
 
 ### Next
-Milestone 3: retrieval (embed the question, top-k search, scores and source metadata).
+Milestone 4: grounded answer generation with citation validation and abstention.

@@ -25,9 +25,9 @@ flowchart LR
     client -- "HTTP / JSON" --> health
     client -. planned .-> ingest
     client -. planned .-> retrieve
+    retrieve --> qdrant
     retrieve -.-> generate
     ingest --> qdrant[("Qdrant<br/>vector database")]
-    retrieve -. planned .-> qdrant
     generate -. planned .-> llm["LLM provider<br/>local Ollama by default"]
 ```
 
@@ -40,7 +40,7 @@ Solid arrows are implemented. Dashed arrows are planned.
 | Typed API client and live system status (API, Python version, environment) | built | 1 |
 | Ingestion: upload validation, PDF/TXT/MD extraction, chunking (library and CLI, no HTTP endpoint yet) | built | 2a |
 | Ingestion: local embeddings, Qdrant storage, upload / list / delete endpoints | built | 2b |
-| Retrieval: top-k similarity search with scores and source IDs | planned | 3 |
+| Retrieval: `POST /search` with top-k, scores and source metadata; labelled evaluation | built | 3 |
 | Generation: grounded answers, abstention, citation validation | planned | 4 |
 | UI wired to real data, document list and delete | planned | 5 |
 | Evaluation set, metrics, Docker Compose | planned | 6 |
@@ -98,12 +98,13 @@ backend/app/ingestion/
   treated as image-only. OCR is out of scope.
 - **Chunking per page.** Each chunk belongs to exactly one page, which keeps citations exact.
   The cost is that a sentence spanning two pages is split.
-- **Character-based sizes** (default 800 with 120 overlap). Simple and model-independent, but
-  only an approximation of the embedding model's token limit. To be tuned with measurements
-  in Milestone 6.
-- **Boundaries.** A chunk ends after a sentence or blank line when one exists in its second
-  half, otherwise at a space. Overlap is measured in characters, so a chunk can begin in the
-  middle of a sentence.
+- **Character-based sizes** (default 400 with 60 overlap, chosen from the retrieval
+  evaluation). Simple and model-independent, but only an approximation of the embedding
+  model's token limit.
+- **Sentence-based packing.** Text is split after sentence ends and blank lines, and whole
+  sentences are packed into a chunk until the size limit. The next chunk repeats the last
+  sentences that fit into the overlap. Chunks therefore start and end at sentence
+  boundaries; only a single sentence longer than the limit is cut, at a space.
 - **Deterministic IDs.** `document_id` is a SHA-256 prefix of the file content and `chunk_id`
   is a UUIDv5 of document ID and chunk index, so re-ingesting a file overwrites its vectors
   instead of duplicating them.
@@ -137,6 +138,29 @@ docker-compose.yml  Qdrant, bound to localhost
 - **Failure handling.** Ingestion errors map to 413, 415 or 422 with a user-safe message; an
   unreachable vector database gives 503.
 - **Tests use Qdrant's in-memory mode**, which runs the client's local engine without a server.
+
+## Retrieval (Milestone 3)
+
+```
+backend/app/retrieval.py           embed the question, search the vector store
+backend/app/api/search.py          POST /search
+backend/scripts/evaluate_retrieval.py   hit@k, MRR and latency on labelled questions
+backend/eval/retrieval_questions.json   23 labelled questions (English and Turkish)
+```
+
+- **Same model for questions and documents.** The question is embedded with the `query: `
+  prefix by the embedder that indexed the chunks.
+- **Results are citable.** Each result carries chunk ID, document ID, filename, page, chunk
+  index, text and score. The generation step will be allowed to cite only these chunk IDs.
+- **POST for search.** The question travels in the request body, not in the URL, so it does
+  not appear in access logs or browser history.
+- **Bounded input.** Questions are trimmed and limited to 1,000 characters; `top_k` is
+  limited to 20.
+- **Configurable minimum score**, off by default. Measurements showed that scores of this
+  model do not separate answerable from unanswerable questions, so abstention cannot rely on
+  a threshold alone (see [evaluation.md](evaluation.md)).
+- **Retrieval is evaluated separately from generation**, so a wrong answer can later be
+  attributed to the right stage.
 
 ## Frontend layout
 
@@ -183,7 +207,9 @@ Design decisions:
 
 ## Known limitations
 
-- No retrieval or generation yet, and the UI still shows mock data.
+- No answer generation yet, and the UI still shows mock data.
+- Search is dense-vector only: no keyword or hybrid search and no reranking, so exact tokens
+  such as IDs or codes may be missed, and cross-language retrieval is weaker.
 - Uploads are processed synchronously inside the request; a large file blocks that request
   until embedding finishes. There is no background job queue or progress reporting.
 - The first upload after start-up is slow because the embedding model is loaded lazily.

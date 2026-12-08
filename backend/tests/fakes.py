@@ -4,7 +4,8 @@ import hashlib
 import math
 import re
 
-DIMENSION = 32
+# Large enough that different words rarely share a bucket.
+DIMENSION = 256
 
 
 class FakeEmbedder:

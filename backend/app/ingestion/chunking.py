@@ -1,4 +1,4 @@
-"""Chunking: split page text into overlapping pieces that end at natural boundaries."""
+"""Chunking: pack whole sentences into overlapping pieces of limited size."""
 
 import re
 import uuid
@@ -10,59 +10,77 @@ CHUNK_NAMESPACE = uuid.UUID("6f1b6c1e-6d43-4d0b-9b0a-3a7f6f2c9e11")
 
 # A sentence ending or a blank line. A single newline is not a boundary, because many
 # documents are hard-wrapped and a line can end in the middle of a sentence.
-_SENTENCE_END = re.compile(r"[.!?][\"')\]]?\s|\n\n")
-_WHITESPACE = re.compile(r"\s")
+_SENTENCE_END = re.compile(r"[.!?][\"')\]]?\s+|\n\n+")
+_WHITESPACE = re.compile(r"\s+")
 
 
 def split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
-    """Split text into pieces of at most `chunk_size` characters.
+    """Split text into pieces of at most `chunk_size` characters made of whole sentences.
 
-    Each piece starts `overlap` characters before the previous one ended, so a sentence
-    cut at a boundary is still complete in one of the two neighbouring pieces.
+    A new piece repeats the last sentences of the previous one, up to `overlap` characters,
+    so neighbouring pieces share context. Pieces start and end at sentence boundaries;
+    only a single sentence longer than `chunk_size` is cut.
     """
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")
     if not 0 <= overlap <= chunk_size // 2:
         raise ValueError("overlap must be between 0 and half of chunk_size")
 
-    text = text.strip()
     pieces: list[str] = []
-    start = 0
-    while start < len(text):
-        end = min(start + chunk_size, len(text))
-        if end < len(text):
-            end = _find_break(text, start, end)
-        piece = text[start:end].strip()
-        if piece:
-            pieces.append(piece)
-        if end >= len(text):
+    current: list[str] = []  # sentences of the piece being built
+    for sentence in _split_sentences(text.strip(), chunk_size):
+        if current and len("".join(current) + sentence.rstrip()) > chunk_size:
+            pieces.append("".join(current).strip())
+            current = _overlap_tail(current, overlap)
+            # Drop the repeated sentences if they leave no room for the new one.
+            if len("".join(current) + sentence.rstrip()) > chunk_size:
+                current = []
+        current.append(sentence)
+    if current:
+        pieces.append("".join(current).strip())
+    return [piece for piece in pieces if piece]
+
+
+def _split_sentences(text: str, max_length: int) -> list[str]:
+    """Cut text after each sentence end. Every unit keeps its trailing whitespace,
+    so joining the units gives back the original text."""
+    units: list[str] = []
+    position = 0
+    for match in _SENTENCE_END.finditer(text):
+        units.append(text[position : match.end()])
+        position = match.end()
+    if position < len(text):
+        units.append(text[position:])
+
+    result: list[str] = []
+    for unit in units:
+        result.extend(_split_long_unit(unit, max_length))
+    return result
+
+
+def _split_long_unit(unit: str, max_length: int) -> list[str]:
+    """Break one over-long sentence at spaces, or mid-word if it has none."""
+    parts: list[str] = []
+    while len(unit.rstrip()) > max_length:
+        spaces = list(_WHITESPACE.finditer(unit, max_length // 2, max_length + 1))
+        cut = spaces[-1].end() if spaces else max_length
+        parts.append(unit[:cut])
+        unit = unit[cut:]
+    if unit:
+        parts.append(unit)
+    return parts
+
+
+def _overlap_tail(sentences: list[str], overlap: int) -> list[str]:
+    """The last whole sentences of a piece that fit into `overlap` characters."""
+    tail: list[str] = []
+    length = 0
+    for sentence in reversed(sentences):
+        if length + len(sentence) > overlap:
             break
-        # Step back by the overlap, but always move forward to guarantee termination.
-        start = max(_word_start(text, end - overlap, end), start + 1)
-    return pieces
-
-
-def _find_break(text: str, start: int, end: int) -> int:
-    """Pick where a chunk should end: after a sentence if possible, else at a space."""
-    # Only look in the second half, so chunks do not become very short.
-    search_from = start + (end - start) // 2
-    window = text[search_from:end]
-
-    sentence_ends = list(_SENTENCE_END.finditer(window))
-    if sentence_ends:
-        return search_from + sentence_ends[-1].end()
-    spaces = list(_WHITESPACE.finditer(window))
-    if spaces:
-        return search_from + spaces[-1].end()
-    return end  # One very long word: cut it at the size limit.
-
-
-def _word_start(text: str, position: int, limit: int) -> int:
-    """Move `position` forward to the start of a word so chunks do not begin mid-word."""
-    if position <= 0 or text[position - 1].isspace():
-        return position
-    match = _WHITESPACE.search(text, position, limit)
-    return match.end() if match else position
+        tail.insert(0, sentence)
+        length += len(sentence)
+    return tail
 
 
 def chunk_pages(

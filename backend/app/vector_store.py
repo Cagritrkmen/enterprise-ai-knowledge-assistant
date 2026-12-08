@@ -4,14 +4,31 @@ from dataclasses import dataclass
 
 from qdrant_client import QdrantClient
 from qdrant_client import models as qm
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from app.ingestion.models import PreparedDocument
 
 SCROLL_PAGE_SIZE = 256
 
+# Raised by the Qdrant client when the database is down or answers with an error.
+VECTOR_STORE_ERRORS = (ResponseHandlingException, UnexpectedResponse, ConnectionError, TimeoutError)
+
 
 class EmbeddingDimensionMismatchError(Exception):
     """The collection was created for a different embedding model."""
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    """A chunk returned by a similarity search, with everything needed to cite it."""
+
+    chunk_id: str
+    document_id: str
+    filename: str
+    page: int
+    chunk_index: int
+    text: str
+    score: float
 
 
 @dataclass(frozen=True)
@@ -85,6 +102,37 @@ class VectorStore:
                 self._collection, points_selector=qm.FilterSelector(filter=selector), wait=True
             )
         return removed
+
+    def search(self, vector: list[float], top_k: int, min_score: float = 0.0) -> list[RetrievedChunk]:
+        """Return the `top_k` chunks most similar to `vector`, best first.
+
+        Chunks scoring below `min_score` are left out, so the result can be empty.
+        """
+        if not self._client.collection_exists(self._collection):
+            return []
+        response = self._client.query_points(
+            self._collection,
+            query=vector,
+            limit=top_k,
+            score_threshold=min_score,
+            with_payload=True,
+            with_vectors=False,
+        )
+        results = []
+        for point in response.points:
+            payload = point.payload or {}
+            results.append(
+                RetrievedChunk(
+                    chunk_id=str(point.id),
+                    document_id=payload["document_id"],
+                    filename=payload["filename"],
+                    page=payload["page"],
+                    chunk_index=payload["chunk_index"],
+                    text=payload["text"],
+                    score=point.score,
+                )
+            )
+        return results
 
     def list_documents(self) -> list[StoredDocument]:
         """Derive the document list from chunk payloads (Qdrant is the single source of truth).

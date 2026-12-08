@@ -3,8 +3,8 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
-from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
+from app.api.errors import store_unavailable
 from app.config import Settings, get_settings
 from app.dependencies import get_embedder, get_vector_store
 from app.embeddings import Embedder
@@ -15,7 +15,7 @@ from app.ingestion.errors import (
 )
 from app.ingestion.pipeline import prepare_document
 from app.schemas import DocumentResponse
-from app.vector_store import StoredDocument, VectorStore
+from app.vector_store import VECTOR_STORE_ERRORS, StoredDocument, VectorStore
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -23,14 +23,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 StoreDep = Annotated[VectorStore, Depends(get_vector_store)]
 
-# Raised by the Qdrant client when the database is down or answers with an error.
-VECTOR_STORE_ERRORS = (ResponseHandlingException, UnexpectedResponse, ConnectionError, TimeoutError)
 
-
-def _store_unavailable() -> HTTPException:
-    return HTTPException(
-        status.HTTP_503_SERVICE_UNAVAILABLE, "The vector database is not reachable."
-    )
 
 
 def _status_for(error: IngestionError) -> int:
@@ -70,7 +63,7 @@ def upload_document(
     try:
         store.upsert_document(document, vectors)
     except VECTOR_STORE_ERRORS as error:
-        raise _store_unavailable() from error
+        raise store_unavailable() from error
 
     return DocumentResponse(
         document_id=document.document_id,
@@ -86,7 +79,7 @@ def list_documents(store: StoreDep) -> list[DocumentResponse]:
     try:
         return [_to_response(document) for document in store.list_documents()]
     except VECTOR_STORE_ERRORS as error:
-        raise _store_unavailable() from error
+        raise store_unavailable() from error
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -94,7 +87,7 @@ def delete_document(document_id: str, store: StoreDep) -> Response:
     try:
         removed = store.delete_document(document_id)
     except VECTOR_STORE_ERRORS as error:
-        raise _store_unavailable() from error
+        raise store_unavailable() from error
     if removed == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
