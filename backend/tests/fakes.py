@@ -1,8 +1,33 @@
 """Test doubles that replace slow or external components."""
 
 import hashlib
+import json
 import math
 import re
+from typing import Any
+
+from app.llm import LLMUnavailableError
+
+
+class FakeLLM:
+    """Returns a prepared reply and records the prompts it was given."""
+
+    model_name = "fake-llm"
+
+    def __init__(self) -> None:
+        self.reply = json.dumps({"answerable": False, "answer": ""})
+        self.unavailable = False
+        self.calls: list[tuple[str, str]] = []
+
+    def answer_with(self, text: str) -> None:
+        self.reply = json.dumps({"answerable": True, "answer": text})
+
+    def complete(self, system: str, user: str, json_schema: dict[str, Any]) -> str:
+        self.calls.append((system, user))
+        if self.unavailable:
+            raise LLMUnavailableError("connection refused")
+        return self.reply
+
 
 # Large enough that different words rarely share a bucket.
 DIMENSION = 256

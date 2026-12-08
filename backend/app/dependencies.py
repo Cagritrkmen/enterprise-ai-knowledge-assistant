@@ -6,6 +6,7 @@ from qdrant_client import QdrantClient
 
 from app.config import get_settings
 from app.embeddings import Embedder, SentenceTransformerEmbedder
+from app.llm import LLMClient, OllamaClient
 from app.vector_store import VectorStore
 
 
@@ -24,6 +25,19 @@ def get_embedder() -> Embedder:
 def get_qdrant_client() -> QdrantClient:
     settings = get_settings()
     return QdrantClient(url=settings.qdrant_url, timeout=settings.qdrant_timeout_seconds)
+
+
+@lru_cache
+def get_llm() -> LLMClient:
+    settings = get_settings()
+    return OllamaClient(
+        base_url=settings.ollama_url,
+        model_name=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+        temperature=settings.llm_temperature,
+        context_tokens=settings.llm_context_tokens,
+        max_output_tokens=settings.llm_max_output_tokens,
+    )
 
 
 def get_vector_store() -> VectorStore:

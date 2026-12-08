@@ -15,3 +15,5 @@ torch==2.15.0
 sentence-transformers==6.3.0
 # Client for the Qdrant vector database (also provides the in-memory mode used in tests)
 qdrant-client==1.20.0
+# HTTP client for the local Ollama model server (also used by FastAPI's test client)
+httpx==0.29.0

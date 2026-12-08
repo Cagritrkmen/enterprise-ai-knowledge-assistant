@@ -43,6 +43,23 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
 
 
+class CitationResponse(SearchResult):
+    # The number that appears in the answer text as [marker].
+    marker: int
+
+
+class AskResponse(BaseModel):
+    question: str
+    # Empty when the assistant abstained.
+    answer: str
+    abstained: bool
+    abstain_reason: Literal["no_sources", "model_declined", "no_valid_citations"] | None
+    # Only sources that the answer cites, each verified against the retrieved chunks.
+    citations: list[CitationResponse]
+    retrieved_count: int
+    model: str
+
+
 class DocumentResponse(BaseModel):
     document_id: str
     filename: str
