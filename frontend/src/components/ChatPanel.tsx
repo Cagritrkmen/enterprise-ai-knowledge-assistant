@@ -16,9 +16,28 @@ import {
 
 /** Questions that the files in `sample_docs/` can answer; the last one they cannot. */
 const EXAMPLE_QUESTIONS = [
-  "How many days of annual leave do new employees get?",
-  "What security rules apply when I work remotely?",
-  "What is the vesting schedule for stock options?",
+  {
+    question: "How many days of annual leave do new employees get?",
+    tag: "Leave policy",
+    style: "bg-kind-md-soft text-kind-md",
+  },
+  {
+    question: "What security rules apply when I work remotely?",
+    tag: "Security",
+    style: "bg-kind-txt-soft text-kind-txt",
+  },
+  {
+    question: "What is the vesting schedule for stock options?",
+    tag: "Not in the documents",
+    style: "bg-warn-soft text-warn",
+  },
+];
+
+/** What the assistant does, stated without numbers that the page cannot back up. */
+const PRINCIPLES = [
+  { label: "Cited answers", style: "bg-accent-soft text-accent" },
+  { label: "Declines without evidence", style: "bg-warn-soft text-warn" },
+  { label: "Runs on your machine", style: "bg-ok-soft text-ok" },
 ];
 
 interface ChatPanelProps {
@@ -66,7 +85,7 @@ export function ChatPanel({
           <ol className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-8">
             {turns.map((turn) => (
               <li key={turn.key} className="animate-rise space-y-4">
-                <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-accent-contrast">
+                <p className="bg-brand ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed text-accent-contrast shadow-accent">
                   <span className="sr-only">You asked: </span>
                   {turn.question}
                 </p>
@@ -123,11 +142,11 @@ function Composer({
   }
 
   return (
-    <div className="border-t border-line bg-surface px-4 py-3">
+    <div className="border-t border-line bg-surface/80 px-4 py-3 backdrop-blur">
       <div className="mx-auto max-w-3xl">
         <form
           onSubmit={submit}
-          className="flex items-end gap-2 rounded-2xl border border-line bg-canvas p-2 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
+          className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 shadow-card focus-within:border-accent focus-within:ring-1 focus-within:ring-accent"
         >
           <label htmlFor="question" className="sr-only">
             Ask a question about your documents
@@ -157,7 +176,7 @@ function Composer({
               type="submit"
               disabled={!canSend}
               aria-label="Send question"
-              className="rounded-xl bg-accent p-2 text-accent-contrast disabled:cursor-not-allowed disabled:opacity-40"
+              className="bg-brand rounded-xl p-2 text-accent-contrast shadow-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
             >
               <ArrowUpIcon />
             </button>
@@ -184,14 +203,24 @@ function EmptyState({
 }: Pick<ChatPanelProps, "offline" | "documentCount" | "onAsk" | "onUploadClick">) {
   return (
     <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center px-4 py-10 sm:px-8">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+      <span className="bg-brand flex size-12 items-center justify-center rounded-2xl text-accent-contrast shadow-accent">
         <LogoIcon className="size-6" />
       </span>
-      <h2 className="mt-5 text-2xl font-semibold tracking-tight sm:text-3xl">Ask your documents</h2>
-      <p className="mt-2 max-w-xl leading-relaxed text-muted">
+      <h2 className="mt-6 text-3xl font-semibold tracking-tight sm:text-4xl">
+        Ask your{" "}
+        <span className="bg-brand bg-clip-text text-transparent">documents</span>
+      </h2>
+      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
         Answers are grounded in the documents you upload. Every claim links to the passage it
         came from, and the assistant declines when the evidence is not there.
       </p>
+      <ul className="mt-5 flex flex-wrap gap-2">
+        {PRINCIPLES.map((item) => (
+          <li key={item.label} className={`rounded-full px-3 py-1 text-xs font-medium ${item.style}`}>
+            {item.label}
+          </li>
+        ))}
+      </ul>
 
       {offline && (
         <p className="mt-8 flex items-start gap-2 rounded-xl border border-line bg-danger-soft p-4 text-sm text-danger">
@@ -201,7 +230,7 @@ function EmptyState({
       )}
 
       {!offline && documentCount === 0 && (
-        <div className="mt-8 rounded-xl border border-dashed border-line bg-surface p-5">
+        <div className="mt-8 rounded-2xl border border-dashed border-line bg-surface p-5 shadow-card">
           <p className="font-medium">Start by adding a document</p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             Nothing is indexed yet, so there is nothing to answer from. The repository includes
@@ -210,7 +239,7 @@ function EmptyState({
           <button
             type="button"
             onClick={onUploadClick}
-            className="mt-4 flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-contrast hover:opacity-90"
+            className="bg-brand mt-4 flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-accent-contrast shadow-accent hover:opacity-95"
           >
             <UploadIcon />
             Upload documents
@@ -220,18 +249,26 @@ function EmptyState({
 
       {!offline && documentCount !== null && documentCount > 0 && (
         <>
-          <h3 className="mt-8 text-xs font-semibold uppercase tracking-wider text-muted">
+          <h3 className="mt-9 text-xs font-semibold uppercase tracking-wider text-muted">
             Examples for the sample documents
           </h3>
-          <ul className="mt-3 grid gap-2">
-            {EXAMPLE_QUESTIONS.map((question) => (
-              <li key={question}>
+          <ul className="mt-3 grid gap-2.5">
+            {EXAMPLE_QUESTIONS.map((example) => (
+              <li key={example.question}>
                 <button
                   type="button"
-                  onClick={() => onAsk(question)}
-                  className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-left text-sm hover:border-accent"
+                  onClick={() => onAsk(example.question)}
+                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 text-left shadow-card transition-transform hover:-translate-y-0.5 hover:border-accent"
                 >
-                  {question}
+                  <span className="min-w-0">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${example.style}`}>
+                      {example.tag}
+                    </span>
+                    <span className="mt-1.5 block text-sm font-medium">{example.question}</span>
+                  </span>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sunken text-muted group-hover:bg-accent group-hover:text-accent-contrast">
+                    <ArrowUpIcon className="size-4 rotate-45" />
+                  </span>
                 </button>
               </li>
             ))}
@@ -263,14 +300,18 @@ function Reply({ turn, canRetry, selectedChunkId, onRetry, onSelectCitation }: R
     <div className="flex gap-3">
       <span
         aria-hidden="true"
-        className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
+        className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"
       >
         <LogoIcon />
       </span>
 
-      <div className="min-w-0 flex-1" aria-live="polite" aria-busy={turn.state === "loading"}>
+      <div
+        className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3.5 shadow-card"
+        aria-live="polite"
+        aria-busy={turn.state === "loading"}
+      >
         {turn.state === "loading" && (
-          <div role="status" className="space-y-2.5 pt-1.5">
+          <div role="status" className="space-y-2.5">
             <p className="text-sm text-muted">Searching your documents and writing an answer…</p>
             <div className="animate-pulse space-y-2" aria-hidden="true">
               <div className="h-3 w-11/12 rounded bg-sunken" />
@@ -280,11 +321,11 @@ function Reply({ turn, canRetry, selectedChunkId, onRetry, onSelectCitation }: R
         )}
 
         {turn.state === "cancelled" && (
-          <p className="pt-1 text-sm text-muted">Stopped before an answer arrived.</p>
+          <p className="text-sm text-muted">Stopped before an answer arrived.</p>
         )}
 
         {turn.state === "error" && (
-          <div role="alert" className="rounded-xl border border-line bg-danger-soft p-3.5">
+          <div role="alert" className="rounded-xl bg-danger-soft p-3.5">
             <p className="flex items-center gap-2 text-sm font-medium text-danger">
               <AlertIcon />
               The question could not be answered
@@ -443,8 +484,8 @@ function Answer({ turnKey, response, seconds, selectedChunkId, onSelectCitation 
 /** Measured values for this answer: which model ran, how long it took, how much was read. */
 function Meta({ response, seconds }: { response: AskResponse; seconds: number }) {
   return (
-    <p className="mt-2 text-[11px] text-muted">
-      <span className="font-mono">{response.model}</span> · {seconds.toFixed(1)} s ·{" "}
+    <p className="mt-3 border-t border-line pt-2.5 text-[11px] text-muted">
+      <span className="rounded bg-sunken px-1.5 py-0.5 font-mono">{response.model}</span> · {seconds.toFixed(1)} s ·{" "}
       {response.retrieved_count} {response.retrieved_count === 1 ? "passage" : "passages"} read
     </p>
   );

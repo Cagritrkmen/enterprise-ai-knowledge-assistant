@@ -291,6 +291,10 @@ Design decisions:
 - **Deleting needs a second click**, because it cannot be undone.
 - **Semantic colour tokens.** Components use names such as `surface`, `muted` and `accent`.
   The dark theme only redefines those CSS variables.
+- **Palette.** Cool slate neutrals with an indigo accent; a violet companion appears only in
+  the brand gradient (logo, primary button, question bubble, send button). Green, amber and
+  rose carry meaning: indexed, not enough evidence, error. File types have their own tint
+  (PDF rose, Markdown violet, text blue) so the document list can be scanned by colour.
 - **Untrusted text.** Document and model text is rendered as React text nodes, never as HTML.
 
 ## Security and scope

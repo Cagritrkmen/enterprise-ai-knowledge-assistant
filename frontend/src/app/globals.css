@@ -6,41 +6,73 @@
 /*
  * Design tokens. Components only use these semantic names, so the dark theme is
  * a second set of values and needs no per-component overrides.
+ *
+ * Palette: cool slate neutrals with an indigo accent and a violet companion used only in
+ * gradients. Green, amber and rose carry meaning (indexed, not enough evidence, error).
+ * File types get their own tint so the document list can be scanned by colour.
  */
 :root {
   color-scheme: light;
-  --canvas: #f6f6f4;
+  --canvas: #f4f5fb;
   --surface: #ffffff;
-  --sunken: #f1f0ed;
-  --line: #e4e2dd;
-  --ink: #1b1a18;
-  --muted: #65625c;
-  --accent: #0f766e;
+  --sunken: #eef0f7;
+  --line: #e0e3ee;
+  --ink: #151a2d;
+  --muted: #5b6278;
+
+  --accent: #4f46e5;
+  --accent-2: #7c3aed;
   --accent-contrast: #ffffff;
-  --accent-soft: #e3f3f0;
-  --ok: #15803d;
-  --warn: #92600a;
-  --warn-soft: #fdf4dc;
-  --danger: #b42318;
-  --danger-soft: #fdecea;
+  --accent-soft: #ecebfe;
+
+  --ok: #0f8a5f;
+  --ok-soft: #e2f6ee;
+  --warn: #945a00;
+  --warn-soft: #fff3d6;
+  --danger: #c02639;
+  --danger-soft: #fde8eb;
+
+  --kind-pdf: #c02639;
+  --kind-pdf-soft: #fde8eb;
+  --kind-md: #6d28d9;
+  --kind-md-soft: #f1e9fe;
+  --kind-txt: #0369a1;
+  --kind-txt-soft: #e0f2fe;
+
+  --shadow-card: 0 1px 2px rgb(21 26 45 / 0.04), 0 4px 16px rgb(21 26 45 / 0.06);
+  --shadow-accent: 0 6px 18px rgb(79 70 229 / 0.28);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101211;
-  --surface: #171a19;
-  --sunken: #1e2221;
-  --line: #2b302e;
-  --ink: #eceae6;
-  --muted: #a19f99;
-  --accent: #2dd4bf;
-  --accent-contrast: #04201c;
-  --accent-soft: #12302c;
-  --ok: #4ade80;
-  --warn: #facc15;
-  --warn-soft: #2c2610;
-  --danger: #f87171;
-  --danger-soft: #331715;
+  --canvas: #0b0d16;
+  --surface: #131725;
+  --sunken: #1a1f31;
+  --line: #272d43;
+  --ink: #e9ebf5;
+  --muted: #9aa1b8;
+
+  --accent: #8f90fa;
+  --accent-2: #b692ff;
+  --accent-contrast: #0d1022;
+  --accent-soft: #222550;
+
+  --ok: #34d399;
+  --ok-soft: #0f2c24;
+  --warn: #fbbf24;
+  --warn-soft: #2e2610;
+  --danger: #fb7185;
+  --danger-soft: #3a1520;
+
+  --kind-pdf: #fb7185;
+  --kind-pdf-soft: #3a1520;
+  --kind-md: #c4a5ff;
+  --kind-md-soft: #2a1f4d;
+  --kind-txt: #7dd3fc;
+  --kind-txt-soft: #0f2a3d;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --shadow-accent: 0 6px 20px rgb(143 144 250 / 0.22);
 }
 
 @theme inline {
@@ -54,13 +86,24 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-soft: var(--accent-soft);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-kind-pdf: var(--kind-pdf);
+  --color-kind-pdf-soft: var(--kind-pdf-soft);
+  --color-kind-md: var(--kind-md);
+  --color-kind-md-soft: var(--kind-md-soft);
+  --color-kind-txt: var(--kind-txt);
+  --color-kind-txt-soft: var(--kind-txt-soft);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-accent: var(--shadow-accent);
 
   --animate-rise: rise 0.25s ease-out both;
   --animate-caret: caret 1s steps(2) infinite;
@@ -95,6 +138,18 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* The brand gradient, used sparingly: logo, primary button, question bubble, send button. */
+.bg-brand {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+
+/* A faint accent glow behind the conversation, so the centre panel is not a flat grey. */
+.bg-stage {
+  background:
+    radial-gradient(60rem 28rem at 50% -8rem, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    var(--canvas);
 }
 
 /* One consistent, clearly visible keyboard focus ring. */

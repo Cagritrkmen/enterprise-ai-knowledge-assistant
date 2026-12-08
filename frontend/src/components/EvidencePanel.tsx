@@ -36,7 +36,7 @@ export function EvidencePanel({ turn, selectedChunkId, onSelectCitation }: Evide
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Evidence</h2>
           {sources.length > 0 && (
-            <span className="rounded-full bg-sunken px-2 py-0.5 text-xs tabular-nums text-muted">
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium tabular-nums text-accent">
               {sources.length}
             </span>
           )}
@@ -48,7 +48,7 @@ export function EvidencePanel({ turn, selectedChunkId, onSelectCitation }: Evide
 
       {(!turn || turn.state === "error" || turn.state === "cancelled") && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-sunken text-muted">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
             <QuoteIcon className="size-5" />
           </span>
           <p className="text-sm text-muted">
@@ -97,7 +97,7 @@ export function EvidencePanel({ turn, selectedChunkId, onSelectCitation }: Evide
                     type="button"
                     aria-pressed={selected}
                     onClick={() => onSelectCitation(citation.chunk_id)}
-                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                    className={`w-full rounded-2xl border p-3.5 text-left shadow-card transition-colors ${
                       selected
                         ? "border-accent bg-accent-soft"
                         : "border-line bg-surface hover:border-accent"
@@ -124,9 +124,9 @@ export function EvidencePanel({ turn, selectedChunkId, onSelectCitation }: Evide
 
                     <span className="mt-3 flex items-center gap-2 text-xs text-muted">
                       Similarity
-                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-sunken">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-sunken">
                         <span
-                          className="block h-full rounded-full bg-accent"
+                          className="bg-brand block h-full rounded-full"
                           style={{ width: `${Math.round(Math.max(0, Math.min(1, citation.score)) * 100)}%` }}
                         />
                       </span>

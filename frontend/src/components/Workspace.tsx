@@ -87,11 +87,11 @@ export function Workspace() {
           >
             <MenuIcon />
           </button>
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-contrast">
+          <span className="bg-brand flex size-8 shrink-0 items-center justify-center rounded-lg text-accent-contrast shadow-accent">
             <LogoIcon className="size-5" />
           </span>
           <h1 className="truncate text-[15px] font-semibold tracking-tight">Knowledge Assistant</h1>
-          <span className="hidden rounded-full bg-sunken px-2 py-0.5 text-xs text-muted sm:block">
+          <span className="hidden rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent sm:block">
             Local · single user
           </span>
         </div>
@@ -143,7 +143,7 @@ export function Workspace() {
           <DocumentSidebar library={library} system={system} onNewConversation={newConversation} />
         </aside>
 
-        <main className="min-w-0 flex-1">
+        <main className="bg-stage min-w-0 flex-1">
           <ChatPanel
             turns={turns}
             isLoading={conversation.isLoading}

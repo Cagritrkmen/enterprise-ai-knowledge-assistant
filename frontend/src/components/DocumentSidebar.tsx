@@ -37,7 +37,7 @@ export function DocumentSidebar({ library, system, onNewConversation }: Document
         <button
           type="button"
           onClick={onNewConversation}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-sm font-medium text-surface hover:opacity-90"
+          className="bg-brand flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-accent-contrast shadow-accent transition-transform hover:-translate-y-px active:translate-y-0"
         >
           <PlusIcon />
           New conversation
@@ -47,7 +47,7 @@ export function DocumentSidebar({ library, system, onNewConversation }: Document
 
       <div className="flex items-center justify-between px-4 pt-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Documents</h2>
-        <span className="rounded-full bg-sunken px-2 py-0.5 text-xs tabular-nums text-muted">
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium tabular-nums text-accent">
           {needle ? `${visible.length} of ${documents.length}` : documents.length}
         </span>
       </div>
@@ -179,11 +179,13 @@ function UploadZone({ disabled, onFiles }: { disabled: boolean; onFiles: (files:
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
-      className={`rounded-lg border border-dashed px-3 py-3 text-center transition-colors ${
-        dragging ? "border-accent bg-accent-soft" : "border-line bg-sunken"
+      className={`rounded-xl border border-dashed px-3 py-4 text-center ${
+        dragging ? "border-accent bg-accent-soft" : "border-line bg-sunken hover:border-accent"
       }`}
     >
-      <UploadIcon className={`mx-auto size-5 ${dragging ? "text-accent" : "text-muted"}`} />
+      <span className="mx-auto flex size-9 items-center justify-center rounded-full bg-surface text-accent shadow-card">
+        <UploadIcon className="size-4" />
+      </span>
       <input
         ref={inputRef}
         id="document-upload"
@@ -203,7 +205,7 @@ function UploadZone({ disabled, onFiles }: { disabled: boolean; onFiles: (files:
         type="button"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        className="mt-1 rounded text-sm font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+        className="mt-2 rounded text-sm font-semibold text-accent hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
       >
         Upload documents
       </button>
@@ -214,11 +216,20 @@ function UploadZone({ disabled, onFiles }: { disabled: boolean; onFiles: (files:
   );
 }
 
+/** Each file type has its own tint, so the list can be scanned by colour. */
+const KIND_STYLE: Record<string, string> = {
+  pdf: "bg-kind-pdf-soft text-kind-pdf",
+  md: "bg-kind-md-soft text-kind-md",
+  txt: "bg-kind-txt-soft text-kind-txt",
+};
+
 function KindBadge({ label }: { label: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface font-mono text-[10px] font-semibold uppercase text-muted"
+      className={`flex size-9 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-bold uppercase ${
+        KIND_STYLE[label.toLowerCase()] ?? "bg-sunken text-muted"
+      }`}
     >
       {label}
     </span>
@@ -240,7 +251,7 @@ function DocumentRow({
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <li className={`group rounded-lg px-2 py-2 hover:bg-sunken ${deleting ? "opacity-50" : ""}`}>
+    <li className={`group rounded-xl px-2 py-2 hover:bg-sunken ${deleting ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-3">
         <KindBadge label={doc.kind} />
         <div className="min-w-0 flex-1">

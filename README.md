@@ -1,31 +1,61 @@
 # Enterprise AI Knowledge Assistant
 
-A document-grounded question answering application: upload documents, ask questions, and
-verify each answer against the source passages it cites.
+Ask questions about your own documents and check every answer against the passage it cites.
+The assistant runs entirely on your machine and declines to answer when the documents do
+not contain the evidence.
+
+![Workspace with a cited answer and the evidence panel](docs/screenshots/00-hero.png)
 
 This is a portfolio project and a local single-user demo. It is not a production-certified
 enterprise system.
 
-## Status
+## What it does
 
-**All six milestones are complete.** Documents can be uploaded through the API,
-split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
-`POST /search` returns the most similar chunks with scores and source metadata. `POST /ask`
-passes those chunks to a local language model, returns an answer with numbered citations,
-checks every citation against the retrieved chunks, and abstains when the evidence is
-missing. The Next.js workspace UI (light and dark themes) uses these endpoints: documents
-can be uploaded (file picker or drag and drop), listed and deleted, questions are answered
-by the local model, and each citation marker opens the passage it refers to.
+- **Upload documents** (PDF, TXT, Markdown) by file picker or drag and drop. Each file is
+  validated, split into sentence-based chunks, embedded locally and stored in Qdrant.
+- **Ask in natural language.** The question is embedded, the five most similar chunks are
+  retrieved, and a local language model writes an answer from those chunks only.
+- **Verify the answer.** Every sentence carries a numbered marker. Clicking it opens the
+  cited passage with its file, page and similarity score.
+- **Citations are checked on the server.** Markers that point at a source the model was not
+  given are removed, and a marker on the wrong source is moved to the chunk that contains
+  the sentence.
+- **No evidence, no answer.** When nothing relevant is retrieved, when the model reports
+  that the passages do not answer the question, or when an answer cites nothing verifiable,
+  the assistant says so and gives the reason.
+- **Local by design.** Embeddings and the language model run on your own hardware; documents
+  and questions are not sent to an external service.
 
-| Milestone | Scope | Status |
-|---|---|---|
-| 1 | Project scaffold, health endpoint, mock UI, architecture | Done |
-| 2a | Ingestion: upload validation, text extraction, chunking | Done |
-| 2b | Ingestion: local embeddings, Qdrant storage, upload / list / delete API | Done |
-| 3 | Retrieval: top-k similarity search with source metadata, evaluation | Done |
-| 4 | Generation: grounded answers with validated citations, abstention | Done |
-| 5 | UI connected to real data, document management | Done |
-| 6 | Wider evaluation, citation repair, Docker Compose, screenshots | Done |
+## Screenshots
+
+| Start screen | Declining without evidence |
+|---|---|
+| ![Start screen with example questions](docs/screenshots/01-empty-state.png) | ![Abstention with the reason in the evidence panel](docs/screenshots/03-abstention.png) |
+
+| Upload states | Dark theme |
+|---|---|
+| ![Indexed document and a rejected file type](docs/screenshots/06-upload-states.png) | ![Dark theme](docs/screenshots/04-dark-theme.png) |
+
+<p align="center">
+  <img src="docs/screenshots/05-mobile.png" alt="Answer on a phone-sized screen" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/07-mobile-documents.png" alt="Documents drawer on a phone-sized screen" width="260" />
+</p>
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph ingest["Ingestion (once per document)"]
+        f[File] --> v[Validate] --> x[Extract text] --> c[Chunk] --> e[Embed]
+    end
+    subgraph ask["Question (each time)"]
+        q[Question] --> qe[Embed] --> r[Retrieve top 5] --> g[Local LLM] --> cv[Validate citations]
+    end
+    e --> db[(Qdrant)]
+    db --> r
+    cv --> a[Answer with sources<br/>or abstention]
+```
 
 ## Tech stack
 
@@ -66,15 +96,26 @@ correctly cited sentence, and one planted claim got through. The cases were also
 tune the prompt, so they are not an independent test. The history of the three measured
 versions and the remaining failures are in [docs/evaluation.md](docs/evaluation.md).
 
-## Screenshots
+## Status
 
-| Answer with a cited passage | Abstention |
-|---|---|
-| ![Answer with citation](docs/screenshots/02-answer-with-citation.png) | ![Abstention](docs/screenshots/03-abstention.png) |
+**All six milestones are complete.** Documents can be uploaded through the API,
+split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
+`POST /search` returns the most similar chunks with scores and source metadata. `POST /ask`
+passes those chunks to a local language model, returns an answer with numbered citations,
+checks every citation against the retrieved chunks, and abstains when the evidence is
+missing. The Next.js workspace UI (light and dark themes) uses these endpoints: documents
+can be uploaded (file picker or drag and drop), listed and deleted, questions are answered
+by the local model, and each citation marker opens the passage it refers to.
 
-| Dark theme | Mobile |
-|---|---|
-| ![Dark theme](docs/screenshots/04-dark-theme.png) | ![Mobile](docs/screenshots/05-mobile.png) |
+| Milestone | Scope | Status |
+|---|---|---|
+| 1 | Project scaffold, health endpoint, mock UI, architecture | Done |
+| 2a | Ingestion: upload validation, text extraction, chunking | Done |
+| 2b | Ingestion: local embeddings, Qdrant storage, upload / list / delete API | Done |
+| 3 | Retrieval: top-k similarity search with source metadata, evaluation | Done |
+| 4 | Generation: grounded answers with validated citations, abstention | Done |
+| 5 | UI connected to real data, document management | Done |
+| 6 | Wider evaluation, citation repair, Docker Compose, screenshots | Done |
 
 ## Getting started
 
