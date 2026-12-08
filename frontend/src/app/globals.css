@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* `dark:` utilities follow the data-theme attribute set on <html>. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Design tokens. Components only use these semantic names, so the dark theme is
+ * a second set of values and needs no per-component overrides.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #f6f6f4;
+  --surface: #ffffff;
+  --sunken: #f1f0ed;
+  --line: #e4e2dd;
+  --ink: #1b1a18;
+  --muted: #65625c;
+  --accent: #0f766e;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e3f3f0;
+  --ok: #15803d;
+  --warn: #92600a;
+  --warn-soft: #fdf4dc;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101211;
+  --surface: #171a19;
+  --sunken: #1e2221;
+  --line: #2b302e;
+  --ink: #eceae6;
+  --muted: #a19f99;
+  --accent: #2dd4bf;
+  --accent-contrast: #04201c;
+  --accent-soft: #12302c;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --warn-soft: #2c2610;
+  --danger: #f87171;
+  --danger-soft: #331715;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --animate-rise: rise 0.25s ease-out both;
+  --animate-caret: caret 1s steps(2) infinite;
+  --animate-slide: slide 1.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* One consistent, clearly visible keyboard focus ring. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

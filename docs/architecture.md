@@ -1,0 +1,130 @@
+# Architecture
+
+This document describes the target architecture and marks what exists today.
+Status as of Milestone 1: only the parts marked **built** are implemented.
+
+## System overview
+
+```mermaid
+flowchart LR
+    user([User]) --> ui
+
+    subgraph frontend["Frontend: Next.js + TypeScript + Tailwind CSS"]
+        ui["Workspace UI<br/>documents / chat / evidence"]
+        client["Typed API client"]
+        ui --> client
+    end
+
+    subgraph backend["Backend: Python + FastAPI"]
+        health["GET /health"]
+        ingest["Ingestion pipeline<br/>extract, chunk, embed"]
+        retrieve["Retrieval<br/>embed question, top-k search"]
+        generate["Generation<br/>grounded answer, citation validation"]
+    end
+
+    client -- "HTTP / JSON" --> health
+    client -. planned .-> ingest
+    client -. planned .-> retrieve
+    retrieve -.-> generate
+    ingest -. planned .-> qdrant[("Qdrant<br/>vector database")]
+    retrieve -. planned .-> qdrant
+    generate -. planned .-> llm["LLM provider<br/>local Ollama by default"]
+```
+
+Solid arrows are implemented. Dashed arrows are planned.
+
+| Component | Status | Milestone |
+|---|---|---|
+| FastAPI app, typed settings, CORS, `GET /health`, `GET /version` | built | 1 |
+| Next.js workspace with labelled mock conversation, light and dark themes | built | 1 |
+| Typed API client and live system status (API, Python version, environment) | built | 1 |
+| Ingestion: PDF/TXT/MD extraction, chunking, embeddings, Qdrant upsert | planned | 2 |
+| Retrieval: top-k similarity search with scores and source IDs | planned | 3 |
+| Generation: grounded answers, abstention, citation validation | planned | 4 |
+| UI wired to real data, document list and delete | planned | 5 |
+| Evaluation set, metrics, Docker Compose | planned | 6 |
+
+## The two pipelines
+
+**Ingestion (once per document).** A file is validated, its text is extracted with page
+numbers, the text is split into overlapping chunks, each chunk is converted to an embedding
+vector, and the vectors are stored in Qdrant together with their source metadata.
+
+**Query (once per question).** The question is embedded with the same model, the most similar
+chunks are retrieved, and the LLM is asked to answer using only those chunks and to cite them.
+The backend then checks that every cited ID belongs to a chunk that was actually retrieved.
+
+## Backend layout
+
+```
+backend/
+  app/
+    main.py        application factory, CORS middleware, router registration
+    config.py      typed settings loaded from environment variables / .env
+    schemas.py     Pydantic response models
+    api/health.py  GET /health
+    api/version.py GET /version (API version and Python runtime)
+  tests/           pytest suite, runs in-process without a server
+```
+
+Design decisions:
+
+- **Application factory** (`create_app`). Tests build their own app instance and override
+  settings through FastAPI dependency injection, so they never read a developer's `.env`.
+- **Typed settings.** Configuration is validated at start-up. An invalid value fails fast
+  instead of causing an error on some later request.
+- **Explicit CORS allow-list.** Only configured origins may call the API from a browser.
+  A wildcard is avoided on purpose.
+- **Response models.** Every endpoint declares a Pydantic model, which validates the output
+  and generates the OpenAPI schema at `/docs`.
+
+## Frontend layout
+
+```
+frontend/src/
+  app/               root layout, global styles and design tokens, page
+  components/
+    Workspace.tsx        layout shell, conversation state, mock streaming, drawers
+    DocumentSidebar.tsx  document filter, status list, live system status
+    ChatPanel.tsx        empty state, messages, inline citation markers, composer
+    EvidencePanel.tsx    source excerpts with similarity scores, abstention notice
+    ApiStatus.tsx        header pill for backend reachability
+    ThemeToggle.tsx      light / dark switch
+    Icons.tsx            inline SVG icons (no icon dependency)
+  lib/
+    api.ts              typed fetch client with a timeout
+    useSystemStatus.ts  polls GET /health and GET /version
+    types.ts            shared TypeScript types
+    mock-data.ts        placeholder data, used only until Milestone 5
+```
+
+Design decisions:
+
+- **Three panels.** Documents, chat and evidence sit side by side so that a reader can check
+  an answer against its sources without leaving the conversation. Below the `lg` breakpoint
+  the side panels become drawers.
+- **Citations at claim level.** Each supported sentence carries a numbered marker that selects
+  the matching passage in the evidence panel.
+- **Abstention is a designed state.** A question without supporting passages shows a
+  "not enough evidence" answer and an explanatory evidence panel, not an empty screen.
+- **Mock data is labelled.** The header, the sample list and the composer all state that the
+  conversation is a static preview. Streaming is simulated with a timer so that the streaming
+  and stop states can be designed now. Controls that are not implemented are disabled.
+- **Semantic colour tokens.** Components use names such as `surface`, `muted` and `accent`.
+  The dark theme only redefines those CSS variables.
+- **Untrusted text.** Document and model text is rendered as React text nodes, never as HTML.
+
+## Security and scope
+
+- Single-user local demo. There is no authentication, so it must not be exposed publicly.
+- Secrets stay in server-side `.env` files that git ignores. `NEXT_PUBLIC_*` variables are
+  shipped to the browser and must never contain secrets.
+- Retrieved document text will be treated as untrusted data, not as instructions (Milestone 4).
+
+## Known limitations
+
+- No ingestion, retrieval or generation yet.
+- The frontend has no automated tests yet; it is checked with ESLint, `tsc` and a production build.
+- Mobile drawers do not trap keyboard focus yet.
+- Next.js 15 and Tailwind CSS 4.1 were pinned while the project ran on Node.js 18. The
+  runtime is now Node.js 22, so these pins can be revisited.
