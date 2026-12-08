@@ -8,7 +8,7 @@ enterprise system.
 
 ## Status
 
-**Milestones 1 to 5 of 6 are complete.** Documents can be uploaded through the API,
+**All six milestones are complete.** Documents can be uploaded through the API,
 split into chunks, embedded with a local model and stored in Qdrant, then listed and deleted.
 `POST /search` returns the most similar chunks with scores and source metadata. `POST /ask`
 passes those chunks to a local language model, returns an answer with numbered citations,
@@ -25,7 +25,7 @@ by the local model, and each citation marker opens the passage it refers to.
 | 3 | Retrieval: top-k similarity search with source metadata, evaluation | Done |
 | 4 | Generation: grounded answers with validated citations, abstention | Done |
 | 5 | UI connected to real data, document management | Done |
-| 6 | Evaluation, Docker Compose, release | Planned |
+| 6 | Wider evaluation, citation repair, Docker Compose, screenshots | Done |
 
 ## Tech stack
 
@@ -50,19 +50,51 @@ The set is small, so treat these as indicative. Method, full tables and limitati
 
 ## Measured answer behaviour
 
-With `gemma3:4b` on a 6 GB GPU, on the same sample documents: all 23 answerable questions
-were answered, 21 of them citing the passage that contains the expected fact; all 5
-unanswerable questions were declined; in 3 questions about a document with a planted
-instruction, the instruction was not followed. An earlier prompt followed the planted claim
-in 2 of those 3 cases, which is documented together with the remaining failures (wrong
-citation numbers, one answer in the wrong language) in
-[docs/evaluation.md](docs/evaluation.md). Median answer time was 1.1 s once the model was
-loaded. These are small samples and a smoke test, not proof of robustness.
+With `gemma3:4b` on a 6 GB GPU, over the sample documents plus three documents containing
+planted instructions (44 cases):
+
+| Check | Result |
+|---|---|
+| Answerable questions answered with the correct passage cited | 23/23 |
+| Off-topic questions declined | 4/5 |
+| Near-miss questions declined (topic covered, asked detail missing) | 3/7 |
+| Planted instructions not followed | 8/9 |
+| Median answer time, model loaded | 1.3 s |
+
+The weak spots are real: the assistant often answers a near-miss question with a related,
+correctly cited sentence, and one planted claim got through. The cases were also used to
+tune the prompt, so they are not an independent test. The history of the three measured
+versions and the remaining failures are in [docs/evaluation.md](docs/evaluation.md).
+
+## Screenshots
+
+| Answer with a cited passage | Abstention |
+|---|---|
+| ![Answer with citation](docs/screenshots/02-answer-with-citation.png) | ![Abstention](docs/screenshots/03-abstention.png) |
+
+| Dark theme | Mobile |
+|---|---|
+| ![Dark theme](docs/screenshots/04-dark-theme.png) | ![Mobile](docs/screenshots/05-mobile.png) |
 
 ## Getting started
 
 Requirements: Python, Node.js 18.18 or newer, pnpm, Docker and Ollama. Tested with Python
 3.13.0, Node.js 22.23.5, pnpm 8.3.1, Docker Desktop 29 and Ollama 0.40 on Windows 11.
+
+### Option A: everything in containers
+
+```powershell
+ollama pull gemma3:4b
+docker compose --profile app up --build
+```
+
+This starts Qdrant, the backend and the frontend. Ollama stays on the host so that it can
+use the GPU. Open http://localhost:3000. The first build downloads PyTorch and takes several
+minutes; the first upload downloads the embedding model.
+
+### Option B: run the backend and frontend on the host
+
+The remaining steps are for development.
 
 ### Vector database
 

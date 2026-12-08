@@ -73,24 +73,62 @@ def build_user_prompt(question: str, chunks: list[RetrievedChunk]) -> str:
     return "Sources:\n" + "\n".join(sources) + f"\n\nQuestion: {question}"
 
 
+# A cited source is replaced only when it covers under half of the sentence's words while
+# another source covers at least this share. Conservative, so that paraphrased or translated
+# sentences, which overlap little with every source, are left as the model cited them.
+_MIN_COVERAGE_TO_REPLACE = 0.8
+_WORD = re.compile(r"\w+")
+
+
+def _words(text: str) -> set[str]:
+    # Short words carry little meaning; numbers are kept whatever their length.
+    return {word for word in _WORD.findall(text.lower()) if len(word) > 2 or word.isdigit()}
+
+
+def _best_supported(sentence: str, cited: int, chunks: list[RetrievedChunk]) -> int:
+    """Return the source number that the sentence's wording actually comes from.
+
+    Models sometimes state a fact correctly and attach the number of a neighbouring source.
+    When the sentence shares few words with the cited chunk and nearly all of them with
+    another retrieved chunk, the citation is moved to that chunk.
+    """
+    words = _words(sentence)
+    if len(words) < 4:
+        return cited
+    coverage = [len(words & _words(chunk.text)) / len(words) for chunk in chunks]
+    best = max(range(len(chunks)), key=coverage.__getitem__)
+    if coverage[cited - 1] < 0.5 and coverage[best] >= _MIN_COVERAGE_TO_REPLACE:
+        return best + 1
+    return cited
+
+
 def validate_citations(answer: str, chunks: list[RetrievedChunk]) -> tuple[str, list[Citation]]:
-    """Keep only markers that point at a source the model was given.
+    """Keep only markers that point at a source the model was given, and repair markers
+    that point at the wrong one.
 
     Returns the answer with invalid markers removed and the citations in order of
     first appearance.
     """
     used: list[int] = []
+    parts: list[str] = []
+    position = 0
+    for match in _CITATION.finditer(answer):
+        # The text between the previous marker and this one is what this marker supports.
+        sentence = answer[position : match.start()]
+        numbers: list[int] = []
+        for part in match.group(1).split(","):
+            number = int(part)
+            if not 1 <= number <= len(chunks):
+                continue
+            number = _best_supported(sentence, number, chunks)
+            if number not in numbers:
+                numbers.append(number)
+        used.extend(number for number in numbers if number not in used)
+        parts.append(sentence + "".join(f"[{number}]" for number in numbers))
+        position = match.end()
+    parts.append(answer[position:])
 
-    def replace(match: re.Match[str]) -> str:
-        numbers = [int(part) for part in match.group(1).split(",")]
-        valid = [number for number in numbers if 1 <= number <= len(chunks)]
-        for number in valid:
-            if number not in used:
-                used.append(number)
-        return "".join(f"[{number}]" for number in valid)
-
-    cleaned = _CITATION.sub(replace, answer)
-    cleaned = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", _SPACES.sub(" ", cleaned)).strip()
+    cleaned = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", _SPACES.sub(" ", "".join(parts))).strip()
     return cleaned, [Citation(marker=number, chunk=chunks[number - 1]) for number in used]
 
 

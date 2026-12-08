@@ -1,7 +1,7 @@
 # Architecture
 
 This document describes the target architecture and marks what exists today.
-Status as of Milestone 5: only the parts marked **built** are implemented.
+Status as of Milestone 6: only the parts marked **built** are implemented.
 
 ## System overview
 
@@ -43,7 +43,7 @@ All arrows are implemented.
 | Retrieval: `POST /search` with top-k, scores and source metadata; labelled evaluation | built | 3 |
 | Generation: `POST /ask` with grounded answers, abstention, citation validation | built | 4 |
 | UI wired to real data: upload, list, delete, answers with citations | built | 5 |
-| Evaluation set, metrics, Docker Compose | planned | 6 |
+| Wider answer evaluation, citation repair, Docker Compose for the whole app | built | 6 |
 
 ## The two pipelines
 
@@ -200,6 +200,11 @@ flowchart TD
 - **Citation validation on the server.** Every `[n]` in the answer is checked against the
   number of sources sent. Numbers outside that range are removed from the text. The response
   lists only chunks that were both retrieved and cited.
+- **Citation repair.** When a sentence shares under half of its words with the chunk it
+  cites and at least 80% with another retrieved chunk, the citation is moved to that chunk.
+  This was added after the evaluation found correct facts cited to a neighbouring source.
+  It works only when the answer reuses the source's wording, so translated or paraphrased
+  answers are left unchanged.
 - **Three abstention paths.** Nothing retrieved (the model is not called), the model sets
   `answerable` to false, or the answer has no valid citation left after validation. The
   similarity score is not used, because it did not separate answerable from unanswerable
@@ -213,10 +218,30 @@ flowchart TD
 - **Failure handling.** An unreachable or timed-out model gives 503 with a generic message;
   the underlying error is not returned to the client.
 - **What validation does not prove.** A valid citation shows that the cited chunk was
-  retrieved, not that it supports the sentence. Checking support needs human review or a
-  separate entailment check, which is not built.
+  retrieved, and the repair step checks shared wording. Neither shows that the sentence
+  answers the question that was asked: in the evaluation, 4 of 7 near-miss questions got a
+  related, correctly cited sentence instead of an abstention.
 - **No streaming yet.** `POST /ask` returns the whole answer at once, because citations are
   validated on the complete text.
+
+## Deployment with Docker Compose (Milestone 6)
+
+```
+docker-compose.yml     qdrant (always); backend and frontend under the "app" profile
+backend/Dockerfile     python:3.13-slim, dependencies layer first, runs as a non-root user
+frontend/Dockerfile    two stages: build with pnpm, then run `next start` as the node user
+```
+
+- **Profiles.** `docker compose up -d` starts only Qdrant, which is what development on the
+  host needs. `--profile app` adds the backend and the frontend.
+- **Ollama stays on the host.** GPU access from containers needs extra setup that differs
+  per platform; the backend reaches the host through `host.docker.internal`.
+- **Localhost only.** Every published port is bound to 127.0.0.1, because there is no
+  authentication.
+- **Build-time API URL.** `NEXT_PUBLIC_API_URL` is compiled into the browser bundle, so it
+  is a build argument. `BACKEND_PORT` and `FRONTEND_PORT` change the host ports and keep the
+  CORS allow-list and the bundle consistent.
+- **Model cache volume.** The embedding model is downloaded once and kept in a named volume.
 
 ## Frontend layout
 
@@ -279,7 +304,8 @@ Design decisions:
 ## Known limitations
 
 - Answers are not streamed, and a request cannot be cancelled once the model is generating.
-- Citation validation checks that a cited chunk was retrieved, not that it supports the claim.
+- The assistant often answers a near-miss question with a related sentence instead of
+  abstaining, and one of nine planted instructions was followed (see evaluation.md).
 - Each question is answered on its own: there is no conversation history, and the
   conversation is lost when the page is reloaded.
 - Search is dense-vector only: no keyword or hybrid search and no reranking, so exact tokens

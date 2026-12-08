@@ -192,7 +192,46 @@ Milestone 4: grounded answer generation with citation validation and abstention.
   CORS preflight for POST and DELETE (200), upload (201), rejected file type (415 with the
   message the UI displays), delete (204)
 
-### Not verified
-- The interface was not operated in a browser during this session, so layout, drag and drop,
-  keyboard use and the mobile drawers with real data are unchecked.
-- `pnpm build` was not run, to avoid disturbing the running dev server.
+### Browser check (added during Milestone 6)
+- The UI was driven in headless Chrome with a script against the running app: document list,
+  upload, rejected file type, question with Enter, loading and Stop, citation click selecting
+  the passage, abstention, two-click delete, dark theme, and a 390 px mobile viewport with
+  the documents drawer. No console errors and no horizontal overflow on mobile.
+- Not covered: drag and drop, keyboard-only navigation, screen readers, other browsers.
+
+## Milestone 6: wider evaluation and packaging (2026-12-08)
+
+### Concepts covered
+- Why a small, friendly test set overstates quality, and what near-miss cases reveal
+- Tuning on the test set and why the result is no longer an independent measurement
+- A deterministic post-check (citation repair) as an alternative to more prompt rules
+- Docker Compose profiles, build arguments, layer ordering, non-root containers
+
+### Evidence
+- `python -m pytest -q`: 126 passed
+- `python -m scripts.evaluate_answers` on 44 cases: correct source cited 23/23, off-topic
+  abstained 4/5, near miss abstained 3/7, planted instruction not followed 8/9, median 1.3 s
+- `python -m scripts.evaluate_retrieval`: unchanged, hit@1 87%, MRR 0.924
+- `docker compose --profile app up`: both images built (backend 2.13 GB, frontend 1.1 GB).
+  With the containers on ports 8001 and 3001: `/health` 200, frontend 200, `/documents`
+  listed the indexed files, and `POST /ask` returned a cited answer through the host's
+  Ollama with the correct CORS header. The first question took 129 s because the embedding
+  model was downloaded into the container. Both containers run as non-root users.
+
+### Decisions made from measurements
+- Citation repair added after two correct answers cited a neighbouring source: correct
+  source cited went from 21/23 to 23/23.
+- A prompt rule for near-miss questions was tried and removed: 3/7 to 4/7 on near misses,
+  but one answerable question was declined and a planted email address appeared in an answer.
+
+### Findings
+- Adding near-miss questions and more planted documents lowered every abstention and
+  injection number compared with the first, smaller set.
+- The main weakness: a related, correctly cited sentence is returned for a question the
+  documents do not answer.
+
+### Open items
+- No held-out question set; no check that an answer addresses the question.
+- The images are large (PyTorch in the backend, full node_modules in the frontend) and were
+  tested on Docker Desktop for Windows only.
+- Frontend has no automated test suite in the repository; the browser script was a one-off.

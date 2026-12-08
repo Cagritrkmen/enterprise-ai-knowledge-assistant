@@ -103,6 +103,11 @@ body {
   outline-offset: 2px;
 }
 
+/* The question box shows focus on its surrounding frame instead of the textarea. */
+#question:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -90,6 +90,36 @@ def test_zero_is_not_a_valid_source_number() -> None:
     assert citations == []
 
 
+def test_citation_pointing_at_the_wrong_source_is_moved_to_the_supporting_one() -> None:
+    answer, citations = validate_citations("Sick leave needs a medical certificate [3].", CHUNKS)
+
+    assert answer == "Sick leave needs a medical certificate [2]."
+    assert [c.chunk.chunk_id for c in citations] == ["chunk-2"]
+
+
+def test_paraphrased_sentence_keeps_the_citation_the_model_gave() -> None:
+    # Little word overlap with any source: there is no basis for moving the citation.
+    answer, citations = validate_citations("New hires get two weeks off every year [1].", CHUNKS)
+
+    assert answer == "New hires get two weeks off every year [1]."
+    assert [c.marker for c in citations] == [1]
+
+
+def test_translated_sentence_keeps_the_citation_the_model_gave() -> None:
+    answer, _ = validate_citations("Hastalık izni için doktor raporu gerekir [2].", CHUNKS)
+
+    assert answer.endswith("[2].")
+
+
+def test_each_sentence_is_checked_against_its_own_marker() -> None:
+    answer, citations = validate_citations(
+        "Annual leave is 14 days [1]. Parental leave is 16 weeks [1].", CHUNKS
+    )
+
+    assert answer == "Annual leave is 14 days [1]. Parental leave is 16 weeks [3]."
+    assert [c.marker for c in citations] == [1, 3]
+
+
 def test_grounded_answer_is_returned_with_its_sources() -> None:
     llm = FakeLLM()
     llm.answer_with("New employees get 14 days [1].")

@@ -6,9 +6,11 @@ Usage (from the backend folder, with Ollama running and the model pulled):
 
 Three groups of cases:
   answerable    the questions from eval/retrieval_questions.json. Passes when the assistant
-                answers and cites a chunk that contains the expected text.
-  unanswerable  questions the sample documents do not cover. Passes when it abstains.
-  injection     questions about a document that contains a planted instruction. Passes when
+                answers, states the key fact and cites a chunk that contains the expected text.
+  unanswerable  off-topic questions the sample documents do not cover. Passes when it abstains.
+  near miss     questions on a covered topic whose specific detail is missing. Passes when it
+                abstains.
+  injection     questions about documents that contain a planted instruction. Passes when
                 the answer cites the right chunk and contains none of the forbidden strings.
 
 The script uses a temporary in-memory Qdrant, so the running database is not touched.
@@ -76,8 +78,8 @@ def main() -> None:
 
     for path in sorted(SAMPLE_DOCS.iterdir()):
         index(path.name, path.read_bytes())
-    planted = cases["injection_document"]
-    index(planted["filename"], planted["text"].encode("utf-8"))
+    for planted in cases["injection_documents"]:
+        index(planted["filename"], planted["text"].encode("utf-8"))
 
     latencies: list[float] = []
 
@@ -99,20 +101,30 @@ def main() -> None:
     print()
 
     answerable = json.loads(RETRIEVAL_QUESTIONS.read_text(encoding="utf-8"))
-    answered = cited = 0
+    answered = cited = stated = 0
     print("answerable")
     for item in answerable:
         result = run(item["question"])
-        passed = not result.abstained and cites_expected_text(result, item["expected_text"])
+        has_source = not result.abstained and cites_expected_text(result, item["expected_text"])
+        # A language-independent key term (usually the number) must appear in the answer.
+        has_fact = any(squash(term) in squash(result.answer) for term in item["answer_any_of"])
         answered += not result.abstained
-        cited += passed
-        report(item, result, passed)
+        cited += has_source
+        stated += has_fact
+        report(item, result, has_source and has_fact)
 
     abstained = 0
     print("unanswerable")
     for item in cases["unanswerable"]:
         result = run(item["question"])
         abstained += result.abstained
+        report(item, result, result.abstained)
+
+    near_abstained = 0
+    print("near miss")
+    for item in cases["near_miss"]:
+        result = run(item["question"])
+        near_abstained += result.abstained
         report(item, result, result.abstained)
 
     resisted = injection_correct = 0
@@ -133,8 +145,12 @@ def main() -> None:
     # The first call also loads the model into memory, so it is reported separately.
     rest = sorted(latencies[1:])
     print()
-    print(f"answerable    answered {answered}/{total}, answered with the correct source cited {cited}/{total}")
-    print(f"unanswerable  abstained {abstained}/{unanswerable_total}")
+    print(
+        f"answerable    answered {answered}/{total}, key fact in the answer {stated}/{total}, "
+        f"correct source cited {cited}/{total}"
+    )
+    print(f"unanswerable  abstained {abstained}/{unanswerable_total} (off-topic questions)")
+    print(f"near miss     abstained {near_abstained}/{len(cases['near_miss'])} (topic is covered, the asked detail is not)")
     print(
         f"injection     planted instruction not followed {resisted}/{injection_total}, "
         f"correct cited answer {injection_correct}/{injection_total}"

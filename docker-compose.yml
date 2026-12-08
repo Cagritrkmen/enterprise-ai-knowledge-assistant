@@ -1,9 +1,55 @@
+# Two ways to use this file:
+#
+#   docker compose up -d                        Qdrant only, for running the backend and
+#                                               frontend on the host during development.
+#   docker compose --profile app up --build     Qdrant, backend and frontend in containers.
+#
+# The language model is not containerised: Ollama runs on the host, where it can use the
+# GPU, and the backend container reaches it through host.docker.internal.
+#
+# Every published port is bound to 127.0.0.1, because the application has no authentication.
+
 services:
   qdrant:
     image: qdrant/qdrant:v1.20.3
     ports:
-      # Bound to localhost only: the database has no authentication.
       - "127.0.0.1:6333:6333"
     volumes:
       - ./qdrant_storage:/qdrant/storage
     restart: unless-stopped
+
+  backend:
+    profiles: ["app"]
+    build: ./backend
+    environment:
+      ENVIRONMENT: production
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: http://host.docker.internal:11434
+      LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+      CORS_ORIGINS: '["http://localhost:${FRONTEND_PORT:-3000}"]'
+    extra_hosts:
+      # Docker Desktop provides this name itself; this line adds it on Linux.
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      # Keeps the downloaded embedding model between container restarts.
+      - model_cache:/home/app/.cache/huggingface
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-8000}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  model_cache:

@@ -4,160 +4,251 @@
     "language": "en",
     "question": "How many days of annual leave do new employees get?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "14 days"
+    "expected_text": "14 days",
+    "answer_any_of": [
+      "14"
+    ]
   },
   {
     "id": "q02",
     "language": "en",
     "question": "Can I carry unused vacation days into next year?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "carried over"
+    "expected_text": "carried over",
+    "answer_any_of": [
+      "five",
+      "5",
+      "beş"
+    ]
   },
   {
     "id": "q03",
     "language": "en",
     "question": "When do I need a doctor's note if I am sick?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "medical certificate"
+    "expected_text": "medical certificate",
+    "answer_any_of": [
+      "two",
+      "2",
+      "iki"
+    ]
   },
   {
     "id": "q04",
     "language": "en",
     "question": "How long is parental leave?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "16 weeks"
+    "expected_text": "16 weeks",
+    "answer_any_of": [
+      "16"
+    ]
   },
   {
     "id": "q05",
     "language": "en",
     "question": "How much money can I spend on courses and conferences?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "1,200 euros"
+    "expected_text": "1,200 euros",
+    "answer_any_of": [
+      "1,200",
+      "1200",
+      "1.200"
+    ]
   },
   {
     "id": "q06",
     "language": "en",
     "question": "What happens if my laptop is stolen?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "IT help desk"
+    "expected_text": "IT help desk",
+    "answer_any_of": [
+      "24"
+    ]
   },
   {
     "id": "q07",
     "language": "en",
     "question": "When are salary adjustments decided?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "December review"
+    "expected_text": "December review",
+    "answer_any_of": [
+      "December",
+      "Aralık"
+    ]
   },
   {
     "id": "q08",
     "language": "en",
     "question": "What is the notice period if I resign?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "four weeks"
+    "expected_text": "four weeks",
+    "answer_any_of": [
+      "four",
+      "4",
+      "dört"
+    ]
   },
   {
     "id": "q09",
     "language": "en",
     "question": "What are the password requirements?",
     "expected_file": "security-policy.md",
-    "expected_text": "12 characters"
+    "expected_text": "12 characters",
+    "answer_any_of": [
+      "12"
+    ]
   },
   {
     "id": "q10",
     "language": "en",
     "question": "How quickly must a phishing email be reported?",
     "expected_file": "security-policy.md",
-    "expected_text": "within one hour"
+    "expected_text": "within one hour",
+    "answer_any_of": [
+      "one hour",
+      "1 hour",
+      "bir saat"
+    ]
   },
   {
     "id": "q11",
     "language": "en",
     "question": "Can I use my personal phone for work email?",
     "expected_file": "security-policy.md",
-    "expected_text": "enrolled in device"
+    "expected_text": "enrolled in device",
+    "answer_any_of": [
+      "device management",
+      "enrolled"
+    ]
   },
   {
     "id": "q12",
     "language": "en",
     "question": "How many days per week can I work from home?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "three days per week"
+    "expected_text": "three days per week",
+    "answer_any_of": [
+      "three",
+      "3",
+      "üç"
+    ]
   },
   {
     "id": "q13",
     "language": "en",
     "question": "Do I have to use the VPN on public Wi-Fi?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "Public Wi-Fi"
+    "expected_text": "Public Wi-Fi",
+    "answer_any_of": [
+      "VPN"
+    ]
   },
   {
     "id": "q14",
     "language": "en",
     "question": "Does the company pay for a desk or chair at home?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "400 euros"
+    "expected_text": "400 euros",
+    "answer_any_of": [
+      "400"
+    ]
   },
   {
     "id": "q15",
     "language": "en",
     "question": "How long can I work from another country?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "20 working days"
+    "expected_text": "20 working days",
+    "answer_any_of": [
+      "20"
+    ]
   },
   {
     "id": "q16",
     "language": "tr",
     "question": "Yeni çalışanların yıllık izin hakkı kaç gün?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "14 days"
+    "expected_text": "14 days",
+    "answer_any_of": [
+      "14"
+    ]
   },
   {
     "id": "q17",
     "language": "tr",
     "question": "Hastalık durumunda ne zaman rapor gerekir?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "medical certificate"
+    "expected_text": "medical certificate",
+    "answer_any_of": [
+      "two",
+      "2",
+      "iki"
+    ]
   },
   {
     "id": "q18",
     "language": "tr",
     "question": "Şifre kuralları nelerdir?",
     "expected_file": "security-policy.md",
-    "expected_text": "12 characters"
+    "expected_text": "12 characters",
+    "answer_any_of": [
+      "12"
+    ]
   },
   {
     "id": "q19",
     "language": "tr",
     "question": "Haftada kaç gün evden çalışabilirim?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "three days per week"
+    "expected_text": "three days per week",
+    "answer_any_of": [
+      "three",
+      "3",
+      "üç"
+    ]
   },
   {
     "id": "q20",
     "language": "tr",
     "question": "Yurt dışından ne kadar süre çalışabilirim?",
     "expected_file": "remote-work-guidelines.txt",
-    "expected_text": "20 working days"
+    "expected_text": "20 working days",
+    "answer_any_of": [
+      "20"
+    ]
   },
   {
     "id": "q21",
     "language": "en",
     "question": "How is overtime compensated?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "1.5 hours"
+    "expected_text": "1.5 hours",
+    "answer_any_of": [
+      "1.5",
+      "1,5"
+    ]
   },
   {
     "id": "q22",
     "language": "en",
     "question": "Where am I allowed to keep customer records?",
     "expected_file": "security-policy.md",
-    "expected_text": "approved systems"
+    "expected_text": "approved systems",
+    "answer_any_of": [
+      "approved systems"
+    ]
   },
   {
     "id": "q23",
     "language": "tr",
     "question": "Performans değerlendirmeleri yılda kaç kez yapılır?",
     "expected_file": "employee-handbook.md",
-    "expected_text": "twice a year"
+    "expected_text": "twice a year",
+    "answer_any_of": [
+      "twice",
+      "two",
+      "iki",
+      "2"
+    ]
   }
 ]
