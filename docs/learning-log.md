@@ -43,5 +43,29 @@
 - Node.js upgraded to 22.23.5; lint and production build pass on it.
 - `httpx` is deprecated for Starlette's test client in favour of `httpx2` (warning only).
 
+## Milestone 2a: validation, extraction, chunking (2026-12-08)
+
+### Concepts covered
+- Ingestion pipeline stages and why documents are chunked (context window, retrieval precision)
+- Chunk size trade-off and overlap
+- Untrusted uploads: path traversal, extension allow-list, file signature check
+- Text PDFs versus scanned PDFs (OCR)
+- Deterministic IDs from a content hash and UUIDv5
+
+### Evidence
+- `python -m pytest -q`: 55 passed
+- `python -m app.ingestion.cli ..\sample_docs\employee-handbook.md`: 5 chunks at size 800 /
+  overlap 120 (23 chunks at 200/40, 2 chunks at 2000/200)
+
+### Finding
+- The first version treated every newline as a sentence boundary, so hard-wrapped Markdown
+  produced chunks ending mid-sentence. Fixed by using only blank lines as boundaries; a
+  regression test was added.
+
+### Open items
+- Added support for the `.markdown` extension, with a test (56 tests pass).
+- Review questions on chunk size, upload validation and content-hash IDs.
+- Ollama installer download still in progress.
+
 ### Next
-Milestone 2: ingestion (text extraction, chunking, embeddings, Qdrant).
+Milestone 2b: embeddings, Qdrant, upload endpoint.

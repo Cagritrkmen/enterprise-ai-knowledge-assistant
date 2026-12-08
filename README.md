@@ -10,13 +10,16 @@ enterprise system.
 
 **Milestone 1 of 6 is complete.** The project currently has a FastAPI backend with health
 and version endpoints, and a Next.js workspace UI (light and dark themes) that previews the
-chat, citation and abstention flows with labelled mock data. Document ingestion, retrieval
-and answer generation are not implemented yet.
+chat, citation and abstention flows with labelled mock data. The first half of the ingestion
+pipeline (validation, text extraction and chunking) exists as tested Python modules with a
+command-line inspector. Embeddings, retrieval and answer generation are not implemented yet,
+and the UI is not connected to ingestion.
 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project scaffold, health endpoint, mock UI, architecture | Done |
-| 2 | Ingestion: text extraction, chunking, embeddings, vector store | Planned |
+| 2a | Ingestion: upload validation, text extraction, chunking | Done |
+| 2b | Ingestion: embeddings, vector store, upload endpoint | Planned |
 | 3 | Retrieval: top-k similarity search with source metadata | Planned |
 | 4 | Generation: grounded answers with validated citations | Planned |
 | 5 | UI connected to real data, document management | Planned |
@@ -27,7 +30,7 @@ and answer generation are not implemented yet.
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Backend | Python 3.13, FastAPI, Pydantic, Uvicorn |
+| Backend | Python 3.13, FastAPI, Pydantic, Uvicorn, pypdf |
 | Tests | pytest with FastAPI `TestClient` |
 | Planned | Qdrant, sentence-transformers, a local LLM through Ollama, Docker Compose |
 
@@ -65,6 +68,19 @@ pnpm dev
 Open http://localhost:3000. The status indicator in the header shows "API online" when the
 backend is running.
 
+## Inspecting how a document is chunked
+
+`sample_docs/` contains synthetic documents about a fictional company. To see the chunks the
+pipeline produces for a file:
+
+```powershell
+cd backend
+python -m app.ingestion.cli ..\sample_docs\employee-handbook.md --size 800 --overlap 120
+```
+
+Supported inputs are text PDFs, TXT and MD files up to 10 MB. Scanned PDFs are rejected with
+a clear message because OCR is not implemented.
+
 ## Tests and checks
 
 ```powershell
@@ -83,6 +99,7 @@ pnpm build
 backend/    FastAPI application and tests
 frontend/   Next.js application
 docs/       Architecture and learning log
+sample_docs/ Synthetic documents for testing and evaluation
 ```
 
 ## Security notes

@@ -38,7 +38,8 @@ Solid arrows are implemented. Dashed arrows are planned.
 | FastAPI app, typed settings, CORS, `GET /health`, `GET /version` | built | 1 |
 | Next.js workspace with labelled mock conversation, light and dark themes | built | 1 |
 | Typed API client and live system status (API, Python version, environment) | built | 1 |
-| Ingestion: PDF/TXT/MD extraction, chunking, embeddings, Qdrant upsert | planned | 2 |
+| Ingestion: upload validation, PDF/TXT/MD extraction, chunking (library and CLI, no HTTP endpoint yet) | built | 2a |
+| Ingestion: embeddings, Qdrant upsert, upload endpoint | planned | 2b |
 | Retrieval: top-k similarity search with scores and source IDs | planned | 3 |
 | Generation: grounded answers, abstention, citation validation | planned | 4 |
 | UI wired to real data, document list and delete | planned | 5 |
@@ -77,6 +78,35 @@ Design decisions:
   A wildcard is avoided on purpose.
 - **Response models.** Every endpoint declares a Pydantic model, which validates the output
   and generates the OpenAPI schema at `/docs`.
+
+## Ingestion design (Milestone 2a)
+
+```
+backend/app/ingestion/
+  validation.py  safe filename, extension allow-list, size limit, PDF signature, content-hash ID
+  extraction.py  page-numbered text from PDF (pypdf) and UTF-8 TXT/MD; rejects scanned PDFs
+  chunking.py    overlapping character windows that end at sentence boundaries
+  pipeline.py    runs the steps in order and returns a PreparedDocument
+  cli.py         prints the chunks for a file
+```
+
+- **Untrusted input.** The filename is reduced to a base name with safe characters, the
+  extension must be on an allow-list, and a `.pdf` must start with the PDF signature.
+- **pypdf instead of PyMuPDF.** PyMuPDF extracts text more accurately but is AGPL-licensed.
+  pypdf is BSD-licensed and sufficient for text PDFs.
+- **Scanned PDFs are rejected.** A PDF averaging under 20 extracted characters per page is
+  treated as image-only. OCR is out of scope.
+- **Chunking per page.** Each chunk belongs to exactly one page, which keeps citations exact.
+  The cost is that a sentence spanning two pages is split.
+- **Character-based sizes** (default 800 with 120 overlap). Simple and model-independent, but
+  only an approximation of the embedding model's token limit. To be tuned with measurements
+  in Milestone 6.
+- **Boundaries.** A chunk ends after a sentence or blank line when one exists in its second
+  half, otherwise at a space. Overlap is measured in characters, so a chunk can begin in the
+  middle of a sentence.
+- **Deterministic IDs.** `document_id` is a SHA-256 prefix of the file content and `chunk_id`
+  is a UUIDv5 of document ID and chunk index, so re-ingesting a file overwrites its vectors
+  instead of duplicating them.
 
 ## Frontend layout
 
@@ -123,7 +153,9 @@ Design decisions:
 
 ## Known limitations
 
-- No ingestion, retrieval or generation yet.
+- No embeddings, retrieval or generation yet; ingestion has no HTTP endpoint yet.
+- Tables, multi-column layouts and headers/footers in PDFs are extracted as plain text in
+  reading order as pypdf reports it, which can be wrong for complex layouts.
 - The frontend has no automated tests yet; it is checked with ESLint, `tsc` and a production build.
 - Mobile drawers do not trap keyboard focus yet.
 - Next.js 15 and Tailwind CSS 4.1 were pinned while the project ran on Node.js 18. The

@@ -2,3 +2,5 @@
 fastapi==0.165.2
 uvicorn[standard]==0.56.0
 pydantic-settings==2.16.4
+# PDF text extraction (BSD licence, pure Python)
+pypdf==7.3.1

@@ -1,8 +1,9 @@
 """Application settings, loaded from environment variables and an optional .env file."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,18 @@ class Settings(BaseSettings):
     app_name: str = "Enterprise AI Knowledge Assistant API"
     environment: Literal["development", "test", "production"] = "development"
     cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Ingestion limits. Sizes are measured in characters, not tokens.
+    max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    chunk_size: int = Field(default=800, gt=0)
+    chunk_overlap: int = Field(default=120, ge=0)
+
+    @model_validator(mode="after")
+    def check_overlap(self) -> Self:
+        # A larger overlap would make neighbouring chunks mostly duplicates of each other.
+        if self.chunk_overlap > self.chunk_size // 2:
+            raise ValueError("chunk_overlap must be at most half of chunk_size")
+        return self
 
 
 @lru_cache
